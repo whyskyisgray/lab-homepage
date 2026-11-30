@@ -195,3 +195,21 @@ create policy gallery_insert on storage.objects for insert to authenticated
 drop policy if exists gallery_delete on storage.objects;
 create policy gallery_delete on storage.objects for delete to authenticated
   using (bucket_id = 'gallery' and (public.is_admin() or (storage.foldername(name))[1] = auth.uid()::text));
+
+-- 7. Site settings (for example the Google Calendar shown on the Calendar page) --
+create table if not exists public.settings (
+  key text primary key,
+  value text not null default ''
+);
+alter table public.settings enable row level security;
+grant select, insert, update on public.settings to authenticated;
+
+drop policy if exists settings_select on public.settings;
+create policy settings_select on public.settings for select to authenticated
+  using (public.is_approved());
+drop policy if exists settings_insert on public.settings;
+create policy settings_insert on public.settings for insert to authenticated
+  with check (public.is_admin());
+drop policy if exists settings_update on public.settings;
+create policy settings_update on public.settings for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());

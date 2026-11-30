@@ -413,38 +413,15 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <div class="banner sub"><div class="wrap"><p class="small">Members only</p><h1>Calendar</h1></div></div>
     <section class="sec">
       <div class="wrap">
-        <div class="block">
-          <div class="cal-head">
-            <button type="button" class="b ghost sm" id="c-prev" aria-label="Previous month">←</button>
-            <h2 id="c-title"></h2>
-            <button type="button" class="b ghost sm" id="c-next" aria-label="Next month">→</button>
-            <button type="button" class="b ghost sm" id="c-today">Today</button>
+        <p class="notice" id="c-none" hidden>No Google Calendar is connected yet. The administrator can connect one on the Admin page.</p>
+        <div id="c-box" hidden>
+          <div class="toolbar">
+            <span class="muted">This is the lab's shared Google Calendar. Add and edit events in Google Calendar.</span>
             <span class="grow"></span>
-            <select id="c-filter" aria-label="Show member"></select>
+            <a class="b sm" id="c-open" href="https://calendar.google.com/" target="_blank" rel="noopener">Open in Google Calendar</a>
           </div>
-          <div class="cal-scroll"><div class="cal" id="c-grid"></div></div>
-          <p class="legend"><span><span class="chip leave">Leave</span>approved</span><span><span class="chip leave wait">Leave</span>waiting for approval</span><span><span class="chip">Schedule</span>member schedule</span></p>
-        </div>
-        <div class="admin-grid">
-          <div>
-            <span class="label">This month</span>
-            <div class="tbl-wrap">
-              <table class="tbl">
-                <thead><tr><th>Member</th><th>Type</th><th>Title</th><th>Dates</th><th>Status</th><th></th></tr></thead>
-                <tbody id="c-rows"></tbody>
-              </table>
-            </div>
-          </div>
-          <form class="form" id="event-form" novalidate>
-            <h3>Add to calendar</h3>
-            <label class="field" for="e-type">Type<select id="e-type"><option value="leave">Leave request</option><option value="schedule">Schedule</option></select></label>
-            <label class="field" for="e-title">Title<input type="text" id="e-title" autocomplete="off" placeholder="Annual leave, conference, field work"></label>
-            <label class="field" for="e-start">Start date<input type="date" id="e-start"></label>
-            <label class="field" for="e-end">End date<input type="date" id="e-end"></label>
-            <p class="muted" style="font-size:13px;margin:0">A leave request appears as waiting until the administrator approves it.</p>
-            <p class="err" id="e-err" hidden></p>
-            <div class="row"><button type="submit" class="b">Add</button></div>
-          </form>
+          <iframe id="c-frame" title="Lab calendar" style="display:block;width:100%;height:720px;border:1px solid var(--gray-3);background:var(--white)"></iframe>
+          <p class="muted" style="font-size:13px;margin-top:12px">If the calendar looks empty or asks you to sign in, sign in to Google in this browser with the account the calendar is shared with, or use the button to open it in Google Calendar.</p>
         </div>
       </div>
     </section>
@@ -496,13 +473,14 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
           </div>
         </div>
         <div class="block">
-          <span class="label">Leave requests</span>
-          <div class="tbl-wrap">
-            <table class="tbl">
-              <thead><tr><th>Member</th><th>Title</th><th>Dates</th><th>Status</th><th></th></tr></thead>
-              <tbody id="leave-rows"></tbody>
-            </table>
-          </div>
+          <span class="label">Google Calendar</span>
+          <form class="form narrow" id="cal-form" novalidate style="max-width:640px">
+            <label class="field" for="cal-id">Calendar ID or embed code<input type="text" id="cal-id" autocomplete="off" placeholder="xxxx@group.calendar.google.com"></label>
+            <p class="muted" style="font-size:13px;margin:0">In Google Calendar open the calendar's settings, go to "Integrate calendar" and copy the Calendar ID. Share the calendar with each member's Google account so they can see it.</p>
+            <p class="err" id="cal-err" hidden></p>
+            <p class="ok" id="cal-ok" role="status" hidden></p>
+            <div class="row"><button type="submit" class="b">Save</button></div>
+          </form>
         </div>
         <span class="label">Member profiles on the public page</span>
         <div class="admin-grid">
@@ -602,7 +580,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var HEADINGS = { 'Research Professor': 'Research professors', 'Postdoctoral Researcher': 'Postdoctoral researchers', 'Ph.D. Student': 'Ph.D. students', 'Integrated M.S./Ph.D. Student': 'Integrated M.S./Ph.D. students', 'M.S. Student': 'M.S. students', 'Undergraduate Researcher': 'Undergraduate researchers', 'Researcher': 'Researchers' };
   var CATS = ['Lab environment', 'Reagents', 'Consumables', 'Equipment', 'Computing', 'Other'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var S = { uid: null, email: '', accounts: [], supplies: [], events: [], members: [], photos: [], thumbs: {} };
+  var S = { uid: null, email: '', accounts: [], supplies: [], settings: {}, members: [], photos: [], thumbs: {} };
 
   /* helpers */
   function $(id) { return document.getElementById(id); }
@@ -646,7 +624,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     S.members = r.data.map(function (m) { return { id: m.id, name: m.name, role: m.position, status: m.status, topic: m.topic || '', email: m.email || '', photo: m.photo || '' }; });
   }
   async function loadPrivate() {
-    S.accounts = []; S.supplies = []; S.events = []; S.photos = [];
+    S.accounts = []; S.supplies = []; S.settings = {}; S.photos = [];
     if (!S.uid) return;
     var p = await sb.from('profiles').select('*').order('name');
     if (p.error) { toast('Account data could not be loaded. ' + p.error.message); return; }
@@ -654,11 +632,11 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (!me()) return;
     var r = await Promise.all([
       sb.from('supplies').select('*').order('created_at', { ascending: false }),
-      sb.from('events').select('*').order('start_date')
+      sb.from('settings').select('*').order('key')
     ]);
     if (r[0].error || r[1].error) { toast('Data could not be loaded. ' + (r[0].error || r[1].error).message); return; }
     S.supplies = r[0].data.map(function (x) { return { id: x.id, cat: x.category, item: x.item, spec: x.spec || '', price: Number(x.unit_price), qty: x.quantity, link: x.link, vendor: x.vendor, ordered: x.ordered, received: x.received, by: x.requester, date: localDate(x.created_at) }; });
-    S.events = r[1].data.map(function (x) { return { id: x.id, type: x.type, title: x.title || '', start: x.start_date, end: x.end_date, by: x.member, status: x.status }; });
+    r[1].data.forEach(function (x) { S.settings[x.key] = x.value; });
     var g = await sb.from('photos').select('*').order('created_at', { ascending: false });
     if (g.error) { toast('The gallery could not be loaded. ' + g.error.message); return; }
     S.photos = g.data;
@@ -685,7 +663,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       if (u && u.role === 'admin') { sep(); link('Admin', '#admin'); }
       sep();
       var out = el('button', '', 'Log out'); out.type = 'button';
-      out.addEventListener('click', async function () { await sb.auth.signOut(); S.uid = null; S.email = ''; S.accounts = []; S.supplies = []; S.events = []; S.photos = []; S.thumbs = {}; location.hash = '#home'; renderAll(); });
+      out.addEventListener('click', async function () { await sb.auth.signOut(); S.uid = null; S.email = ''; S.accounts = []; S.supplies = []; S.settings = {}; S.photos = []; S.thumbs = {}; location.hash = '#home'; renderAll(); });
       box.appendChild(out);
       if (!u) fail(info, p && p.status === 'rejected' ? 'This sign-up request was declined. Contact the administrator.' : 'You are signed in as ' + S.email + '. The account is waiting for approval by the administrator.');
     }
@@ -912,78 +890,38 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     b.disabled = false;
   });
 
-  /* calendar */
-  var now = new Date(), vy = now.getFullYear(), vm = now.getMonth(), filter = 'all', eConfirm = null;
-  function move(d) { vm += d; if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } renderCalendar(); }
-  $('c-prev').addEventListener('click', function () { move(-1); });
-  $('c-next').addEventListener('click', function () { move(1); });
-  $('c-today').addEventListener('click', function () { var t = new Date(); vy = t.getFullYear(); vm = t.getMonth(); renderCalendar(); });
-  $('c-filter').addEventListener('change', function () { filter = $('c-filter').value; renderCalendar(); });
-  function statusTag(e) {
-    if (e.type !== 'leave') return el('span', 'tag', 'Schedule');
-    if (e.status === 'approved') return el('span', 'tag on', 'Approved');
-    if (e.status === 'rejected') return el('span', 'tag', 'Declined');
-    return el('span', 'tag wait', 'Waiting');
+  /* calendar: an embedded Google Calendar chosen by the administrator */
+  var calShown = null;
+  function calendarId(text) {
+    var v = String(text || '').trim(), m = v.match(/src="([^"]+)"/);
+    if (m) v = m[1].replace(/&amp;/g, '&');
+    if (/[?&]src=/.test(v)) { try { v = new URL(v).searchParams.get('src') || ''; } catch (e) { v = ''; } }
+    try { v = decodeURIComponent(v); } catch (e) {}
+    return /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v) ? v : '';
   }
-  function range(e) { return e.start === e.end ? e.start : e.start + ' to ' + e.end; }
   function renderCalendar() {
-    var u = me(); if (!u) return;
-    var sel = $('c-filter'); sel.textContent = '';
-    var all = el('option', '', 'All members'); all.value = 'all'; sel.appendChild(all);
-    S.accounts.filter(function (a) { return a.status === 'approved'; }).forEach(function (a) { var o = el('option', '', a.name); o.value = a.id; sel.appendChild(o); });
-    if (filter !== 'all' && !acct(filter)) filter = 'all';
-    sel.value = filter;
-    $('c-title').textContent = MONTHS[vm] + ' ' + vy;
-    var grid = $('c-grid'); grid.textContent = '';
-    ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(function (d) { grid.appendChild(el('div', 'dow', d)); });
-    var first = new Date(vy, vm, 1).getDay(), days = new Date(vy, vm + 1, 0).getDate(), today = todayStr();
-    var shown = S.events.filter(function (e) { return filter === 'all' || e.by === filter; });
-    var cells = Math.ceil((first + days) / 7) * 7;
-    for (var i = 0; i < cells; i++) {
-      var d = i - first + 1, box = el('div', 'day');
-      if (d < 1 || d > days) { box.className = 'day out'; grid.appendChild(box); continue; }
-      var key = ymd(vy, vm, d);
-      if (key === today) box.className = 'day today';
-      box.appendChild(el('span', 'd', String(d)));
-      shown.forEach(function (e) {
-        if (e.status === 'rejected' || key < e.start || key > e.end) return;
-        var cls = 'chip' + (e.type === 'leave' ? ' leave' + (e.status === 'approved' ? '' : ' wait') : '');
-        box.appendChild(el('div', cls, nameOf(e.by) + (e.type === 'leave' ? ', leave' : '') + (e.title ? ', ' + e.title : '')));
-      });
-      grid.appendChild(box);
+    if (!me()) return;
+    var id = calendarId(S.settings.google_calendar);
+    $('c-none').hidden = !!id; $('c-box').hidden = !id;
+    if (id && calShown !== id) {
+      calShown = id;
+      $('c-frame').src = 'https://calendar.google.com/calendar/embed?ctz=Asia%2FSeoul&src=' + encodeURIComponent(id);
+      $('c-open').href = 'https://calendar.google.com/calendar/u/0/r?cid=' + encodeURIComponent(id);
     }
-    var from = ymd(vy, vm, 1), to = ymd(vy, vm, days), rows = $('c-rows'); rows.textContent = '';
-    var list = shown.filter(function (e) { return e.end >= from && e.start <= to; });
-    list.forEach(function (e) {
-      var tr = el('tr');
-      cell(tr, nameOf(e.by)); cell(tr, e.type === 'leave' ? 'Leave' : 'Schedule'); cell(tr, e.title); cell(tr, range(e), 'num');
-      cell(tr, '').appendChild(statusTag(e));
-      var acts = cell(tr, '', 'acts');
-      if (u.role === 'admin' || e.by === u.id) {
-        acts.appendChild(btn(eConfirm === e.id ? 'Confirm delete' : 'Delete', eConfirm === e.id ? 'danger' : 'ghost', function () {
-          if (eConfirm !== e.id) { eConfirm = e.id; renderCalendar(); return; }
-          eConfirm = null; act(sb.from('events').delete().eq('id', e.id));
-        }));
-      }
-      rows.appendChild(tr);
-    });
-    if (!list.length) emptyRow(rows, 6, 'Nothing scheduled this month.');
+    if (document.activeElement !== $('cal-id')) $('cal-id').value = S.settings.google_calendar || '';
   }
-  onSubmit('event-form', async function (form) {
-    var err = $('e-err'); err.hidden = true;
-    var type = $('e-type').value, title = $('e-title').value.trim(), start = $('e-start').value, end = $('e-end').value || start;
-    if (type === 'schedule' && !title) return fail(err, 'Enter a title for the schedule.');
-    if (!start) return fail(err, 'Choose a start date.');
-    if (end < start) return fail(err, 'The end date is before the start date.');
-    var r = await sb.from('events').insert({ type: type, title: title, start_date: start, end_date: end, status: type === 'leave' ? 'pending' : 'none' });
-    if (r.error) return fail(err, 'The entry was not saved. ' + r.error.message);
-    form.reset(); vy = Number(start.slice(0, 4)); vm = Number(start.slice(5, 7)) - 1;
-    await refresh();
+  onSubmit('cal-form', async function () {
+    var err = $('cal-err'), ok = $('cal-ok'); err.hidden = true; ok.hidden = true;
+    var id = calendarId($('cal-id').value);
+    if (!id) return fail(err, 'Paste the Calendar ID, which looks like an email address, or the embed code from Google Calendar.');
+    var r = await sb.from('settings').upsert({ key: 'google_calendar', value: id });
+    if (r.error) return fail(err, 'The setting was not saved. ' + r.error.message);
+    $('cal-id').value = id; fail(ok, 'Saved. The Calendar page now shows this calendar.'); await refresh();
   });
 
-  /* admin: accounts and leave requests */
+  /* admin: accounts */
   function renderAdmin() {
-    var rows = $('acct-rows'), lr = $('leave-rows'); rows.textContent = ''; lr.textContent = '';
+    var rows = $('acct-rows'); rows.textContent = '';
     if (!isAdmin()) return;
     var order = { pending: 0, approved: 1, rejected: 2 };
     S.accounts.slice().sort(function (a, b) { return order[a.status] - order[b.status] || a.name.localeCompare(b.name); }).forEach(function (a) {
@@ -1001,18 +939,6 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       }
       rows.appendChild(tr);
     });
-    var leaves = S.events.filter(function (e) { return e.type === 'leave'; }).sort(function (a, b) { return (a.status !== 'pending') - (b.status !== 'pending') || (a.start < b.start ? 1 : -1); });
-    leaves.forEach(function (e) {
-      var tr = el('tr');
-      cell(tr, nameOf(e.by)); cell(tr, e.title); cell(tr, range(e), 'num'); cell(tr, '').appendChild(statusTag(e));
-      var acts = cell(tr, '', 'acts');
-      function decide(status) { return function () { act(sb.from('events').update({ status: status }).eq('id', e.id)); }; }
-      if (e.status !== 'approved') acts.appendChild(btn('Approve', '', decide('approved')));
-      acts.appendChild(document.createTextNode(' '));
-      if (e.status !== 'rejected') acts.appendChild(btn('Decline', 'ghost', decide('rejected')));
-      lr.appendChild(tr);
-    });
-    if (!leaves.length) emptyRow(lr, 5, 'No leave requests.');
   }
 
 
