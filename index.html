@@ -103,9 +103,9 @@ p { margin: 0 0 14px; }
 .avatar { aspect-ratio: 1 / 1; background: var(--gray-2); display: grid; place-items: center; color: var(--gray-text); font-weight: 600; font-size: 30px; letter-spacing: 0.02em; overflow: hidden; }
 .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .pi-head { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px; align-items: start; }
-.people { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 24px; }
-.person .avatar { margin-bottom: 14px; }
-.person .pname { font-size: 17px; font-weight: 600; margin: 0; }
+.people { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 36px 56px; }
+.person { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 24px; align-items: start; }
+.person .pname { font-size: 20px; font-weight: 600; margin: 0 0 4px; color: var(--ink); }
 .person p { font-size: 14px; color: var(--gray-text); margin: 2px 0 0; overflow-wrap: anywhere; }
 
 /* admin */
@@ -185,7 +185,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   .banner .wrap { padding-top: 52px; padding-bottom: 30px; }
   .intro, .pi, .board, .cards, .cards.two, .crops, .admin-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .intro, .pi, .board, .admin-grid { gap: 32px; }
-  .people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .people { grid-template-columns: minmax(0, 1fr); }
+  .person { grid-template-columns: 110px minmax(0, 1fr); gap: 16px; }
   .pi-head { grid-template-columns: 110px minmax(0, 1fr); gap: 16px; }
   nav.main { gap: 0 20px; font-size: 15px; }
   .rows div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -232,19 +233,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       <div class="wrap">
         <span class="label">About</span>
         <h2 style="max-width:22em">Welcome to the Plant Bioinformatics Lab at Kangwon National University.</h2>
-        <p style="max-width:44em;color:#424245">We study the genomes of medicinal and specialty crops. Using pangenomes, structural variant analysis and k-mer based association mapping, we identify the genetic basis of useful traits and provide the information needed for breeding.</p>
+        <p style="max-width:44em;color:#424245">We study specialty crops through bioinformatics. Using pangenomes, structural variant analysis and k-mer based association mapping, we identify the genetic basis of useful traits and provide the information needed for breeding.</p>
         <a class="btn" href="#research">Research areas <span aria-hidden="true">→</span></a>
-      </div>
-    </section>
-    <section class="sec gray">
-      <div class="wrap">
-        <span class="label">Recent publications</span>
-        <div class="cards">
-          <div class="card"><span class="sample">Sample entry</span><h3>Title of the most recent paper goes here</h3><div class="meta">Author list<br>Year<br>Journal, volume and pages</div></div>
-          <div class="card"><span class="sample">Sample entry</span><h3>Title of the second paper goes here</h3><div class="meta">Author list<br>Year<br>Journal, volume and pages</div></div>
-          <div class="card"><span class="sample">Sample entry</span><h3>Title of the third paper goes here</h3><div class="meta">Author list<br>Year<br>Journal, volume and pages</div></div>
-        </div>
-        <a class="more" href="#publications">All publications →</a>
       </div>
     </section>
   </div>
@@ -255,22 +245,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <section class="sec">
       <div class="wrap">
         <span class="label">Research areas</span>
+        <p style="max-width:44em;color:#424245;margin-bottom:32px">Our lab studies specialty crops through bioinformatics. We build the genomic resources and analysis methods needed to understand their traits.</p>
         <div class="cards two">
           <div class="card"><h3>Pangenomes and structural variation</h3><p>We compare genomes of many accessions within a species to find genes and large variants, such as insertions, deletions and inversions, that a single reference genome cannot show.</p></div>
           <div class="card"><h3>Haplotype-resolved genome assembly</h3><p>We assemble genomes that separate the two parental chromosome sets using HiFi and Hi-C data.</p></div>
           <div class="card"><h3>k-mer based GWAS</h3><p>We search for trait-associated variants with association mapping that does not depend on a reference genome.</p></div>
           <div class="card"><h3>Bioinformatics pipelines</h3><p>We build and share reproducible workflows for large-scale genome data.</p></div>
         </div>
-      </div>
-    </section>
-    <section class="sec gray">
-      <div class="wrap">
-        <span class="label">Crops</span>
-        <ul class="crops">
-          <li>Cynanchum<em>Cynanchum spp.</em></li>
-          <li>Sesame<em>Sesamum indicum</em></li>
-          <li>Pepper<em>Capsicum annuum</em></li>
-        </ul>
       </div>
     </section>
   </div>
@@ -485,11 +466,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <div class="banner sub"><div class="wrap"><p class="small">Plant Bioinformatics Lab</p><h1>Publications</h1></div></div>
     <section class="sec">
       <div class="wrap">
-        <span class="label">2026</span>
-        <ul class="list">
-          <li><span><span class="sample" style="margin:0 10px 0 0">Sample entry</span>Authors. Title of the paper. <em>Journal</em>, volume, pages.</span><span>2026</span></li>
-        </ul>
-        <p class="muted" style="margin-top:24px">The full list will be grouped by year.</p>
+        <span class="label">Publications</span>
+        <p class="muted">The publication list is being prepared.</p>
       </div>
     </section>
   </div>
@@ -662,10 +640,11 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   function byRoleThenName(a, b) { return ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name); }
   function personCard(m, former) {
     var c = el('div', 'person');
-    c.appendChild(avatar(m)); c.appendChild(el('p', 'pname', m.name));
-    if (former) c.appendChild(el('p', '', 'Former ' + m.role));
-    if (m.topic) c.appendChild(el('p', '', m.topic));
-    if (m.email) { var p = el('p'); var a = el('a', '', m.email); a.href = 'mailto:' + m.email; p.appendChild(a); c.appendChild(p); }
+    var t = el('div');
+    c.appendChild(avatar(m)); c.appendChild(t); t.appendChild(el('p', 'pname', m.name));
+    t.appendChild(el('p', '', (former ? 'Former ' : '') + m.role));
+    if (m.topic) t.appendChild(el('p', '', m.topic));
+    if (m.email) { var p = el('p'); var a = el('a', '', m.email); a.href = 'mailto:' + m.email; p.appendChild(a); t.appendChild(p); }
     return c;
   }
   function renderMembers() {
