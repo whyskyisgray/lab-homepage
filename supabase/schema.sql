@@ -406,3 +406,33 @@ end;
 $$;
 revoke execute on function public.update_my_profile(text, text, text, text, text, text) from public, anon;
 grant execute on function public.update_my_profile(text, text, text, text, text, text) to authenticated;
+
+-- 14. Notices on the Home page: written by administrators ----------------------
+create table if not exists public.notices (
+  id bigint generated always as identity primary key,
+  title text not null,
+  body text not null default '',
+  is_public boolean not null default false,
+  pinned boolean not null default false,
+  author uuid default auth.uid() references public.profiles (id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table public.notices enable row level security;
+grant select on public.notices to anon, authenticated;
+grant insert, update, delete on public.notices to authenticated;
+
+-- visitors see only notices marked public; approved members see all
+drop policy if exists notices_select on public.notices;
+create policy notices_select on public.notices for select to anon, authenticated
+  using (is_public or public.is_approved());
+drop policy if exists notices_insert on public.notices;
+create policy notices_insert on public.notices for insert to authenticated
+  with check (public.is_admin());
+drop policy if exists notices_update on public.notices;
+create policy notices_update on public.notices for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists notices_delete on public.notices;
+create policy notices_delete on public.notices for delete to authenticated
+  using (public.is_admin());
+
+grant execute on function public.is_approved() to anon;

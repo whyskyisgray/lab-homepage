@@ -231,6 +231,16 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .news img { display: block; width: 100%; max-height: 560px; object-fit: cover; margin: 16px 0 18px; background: var(--gray-2); }
 .news .by { font-size: 13px; color: var(--gray-text); margin: 14px 0 0; }
 
+.notice-item { border-bottom: 1px solid var(--gray-2); }
+.notice-item:first-child { border-top: 1px solid var(--gray-2); }
+.notice-item summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 14px 0; cursor: pointer; list-style: none; }
+.notice-item summary::-webkit-details-marker { display: none; }
+.notice-item .nt-title { font-weight: 500; flex: 1; min-width: 12em; }
+.notice-item summary:hover .nt-title { color: var(--link); }
+.notice-item .nt-date { color: var(--gray-text); font-size: 14px; font-variant-numeric: tabular-nums; }
+.notice-item .nt-body { padding: 0 0 18px; color: #424245; max-width: 760px; }
+.notice-item .nt-body p:last-child { margin-bottom: 0; }
+
 footer { background: var(--ink); color: var(--gray-1); padding: 48px 0 52px; font-size: 14px; }
 footer p { margin: 0 0 6px; }
 footer .dim { color: #a1a1a6; }
@@ -298,6 +308,12 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         <h2 id="ct-home_heading">Welcome to the Plant Bioinformatics Lab.</h2>
         <p style="color:#424245" id="ct-home_intro">We study plant genomics.<br>By reading and comparing crop genomes, we find the genes behind important traits and apply that knowledge to crop improvement.<br>Our goal is to help develop crops that stay productive under a changing climate.</p>
         <a class="btn" href="#research">Research areas <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+    <section class="sec" id="home-notices" style="padding-top:0" hidden>
+      <div class="wrap">
+        <span class="label">Notice</span>
+        <div id="notice-list" style="max-width:900px"></div>
       </div>
     </section>
   </div>
@@ -517,6 +533,27 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <section class="sec">
       <div class="wrap">
         <div class="block">
+          <span class="label">Notices</span>
+          <div class="admin-grid">
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th>Date</th><th>Title</th><th>Shown to</th><th></th></tr></thead>
+                <tbody id="notice-rows"></tbody>
+              </table>
+            </div>
+            <form class="form" id="notice-form" novalidate>
+              <h3 id="nt-form-title">Add notice</h3>
+              <label class="field" for="nt-title">Title<input type="text" id="nt-title" autocomplete="off"></label>
+              <label class="field" for="nt-body">Text<textarea id="nt-body" rows="6"></textarea></label>
+              <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-public"><input type="checkbox" id="nt-public"> 로그인하지 않은 방문자에게도 보이기</label>
+              <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-pinned"><input type="checkbox" id="nt-pinned"> 맨 위에 고정</label>
+              <p class="muted" style="font-size:13px;margin:0">공지는 Home의 About 아래에 나옵니다. 체크하지 않은 공지는 로그인한 구성원에게만 보입니다.</p>
+              <p class="err" id="nt-err" hidden></p>
+              <div class="row"><button type="submit" class="b" id="nt-save">Add notice</button><button type="button" class="b ghost" id="nt-cancel" hidden>Cancel</button></div>
+            </form>
+          </div>
+        </div>
+        <div class="block">
           <span class="label">Accounts</span>
           <div class="tbl-wrap">
             <table class="tbl">
@@ -666,7 +703,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var ROLES = ['Professor', 'Research Professor', 'Postdoctoral Researcher', 'Ph.D. Student', 'Integrated M.S./Ph.D. Student', 'M.S. Student', 'Researcher', 'Intern'];
   var HEADINGS = { 'Research Professor': 'Research professors', 'Postdoctoral Researcher': 'Postdoctoral researchers', 'Ph.D. Student': 'Ph.D. students', 'Integrated M.S./Ph.D. Student': 'Integrated M.S./Ph.D. students', 'M.S. Student': 'M.S. students', 'Intern': 'Interns', 'Researcher': 'Researchers' };
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var S = { uid: null, email: '', accounts: [], supplies: [], settings: {}, members: [], photos: [], thumbs: {}, pubs: [], news: [], content: {} };
+  var S = { uid: null, email: '', accounts: [], supplies: [], settings: {}, members: [], photos: [], thumbs: {}, pubs: [], news: [], content: {}, notices: [] };
 
   /* helpers */
   function $(id) { return document.getElementById(id); }
@@ -711,10 +748,11 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   async function loadPrivate() {
     S.accounts = []; S.supplies = []; S.settings = {}; S.photos = [];
-    if (!S.uid) return;
+    if (!S.uid) { await loadNotices(); return; }
     var p = await sb.from('profiles').select('*').order('name');
     if (p.error) { toast('계정 정보를 불러오지 못했습니다. ' + p.error.message); return; }
     S.accounts = p.data;
+    await loadNotices();
     if (!me()) return;
     var r = await Promise.all([
       sb.from('supplies').select('*').order('created_at', { ascending: false }),
@@ -741,7 +779,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       if (u && u.role === 'admin') { sep(); link('Admin', '#admin'); }
       sep();
       var out = el('button', '', 'Log out'); out.type = 'button';
-      out.addEventListener('click', async function () { await sb.auth.signOut(); S.uid = null; S.email = ''; S.accounts = []; S.supplies = []; S.settings = {}; S.photos = []; S.thumbs = {}; location.hash = '#home'; renderAll(); });
+      out.addEventListener('click', async function () { await sb.auth.signOut(); S.uid = null; S.notices = S.notices.filter(function (n) { return n.is_public; }); S.email = ''; S.accounts = []; S.supplies = []; S.settings = {}; S.photos = []; S.thumbs = {}; location.hash = '#home'; renderAll(); });
       box.appendChild(out);
       if (!u) fail(info, p && p.status === 'rejected' ? '가입 요청이 거절되었습니다. 관리자에게 문의해 주세요.' : S.email + ' 계정으로 로그인했습니다. 관리자 승인을 기다리는 중입니다.');
     }
@@ -1318,7 +1356,62 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     myLoadedFor = null; await loadMembers(); await refresh(); fail($('my-ok'), '저장했습니다. Members 페이지에 바로 반영됩니다.');
   });
 
-  function renderAll() { applyContent(); fillContentForm(); renderAuth(); renderMembers(); renderMemberAdmin(); renderSupplies(); renderCalendar(); renderPublications(); renderNews(); renderMyProfile(); renderAdmin(); if (window.labShow) window.labShow(); }
+  /* notices: written by administrators, listed on Home under About */
+  var ntEditing = null, ntConfirm = null;
+  async function loadNotices() {
+    var r = await sb.from('notices').select('*').order('created_at', { ascending: false });
+    if (r.error) { S.notices = []; return; }
+    S.notices = r.data.slice().sort(function (a, b) { return (b.pinned - a.pinned) || (a.created_at < b.created_at ? 1 : -1); });
+  }
+  function resetNoticeForm() { ntEditing = null; $('notice-form').reset(); $('nt-form-title').textContent = 'Add notice'; $('nt-save').textContent = 'Add notice'; $('nt-cancel').hidden = true; $('nt-err').hidden = true; }
+  function renderNotices() {
+    var sec = $('home-notices'), host = $('notice-list'); host.textContent = '';
+    sec.hidden = !S.notices.length && !me();
+    if (!S.notices.length) host.appendChild(el('p', 'muted', 'No notices yet.'));
+    S.notices.forEach(function (n) {
+      var d = el('details', 'notice-item'), sm = el('summary');
+      sm.appendChild(el('span', 'nt-title', (n.pinned ? '[Pinned] ' : '') + n.title));
+      if (!n.is_public) sm.appendChild(el('span', 'tag', 'Members only'));
+      sm.appendChild(el('span', 'nt-date', localDate(n.created_at)));
+      d.appendChild(sm);
+      var body = el('div', 'nt-body');
+      (n.body || '').split(/\n/).forEach(function (para) { if (para.trim()) body.appendChild(el('p', '', para.trim())); });
+      if (!body.childNodes.length) body.appendChild(el('p', 'muted', n.title));
+      d.appendChild(body); host.appendChild(d);
+    });
+    var rows = $('notice-rows'); rows.textContent = '';
+    if (!isAdmin()) return;
+    S.notices.forEach(function (n) {
+      var tr = el('tr');
+      cell(tr, localDate(n.created_at), 'num'); cell(tr, (n.pinned ? '[Pinned] ' : '') + n.title, 'item'); cell(tr, n.is_public ? 'Everyone' : 'Members');
+      var acts = cell(tr, '', 'acts');
+      acts.appendChild(btn('Edit', 'ghost', function () {
+        ntEditing = n.id; $('nt-title').value = n.title; $('nt-body').value = n.body; $('nt-public').checked = n.is_public; $('nt-pinned').checked = n.pinned;
+        $('nt-form-title').textContent = 'Edit notice'; $('nt-save').textContent = 'Save changes'; $('nt-cancel').hidden = false; $('nt-err').hidden = true; $('nt-title').focus();
+      }));
+      acts.appendChild(document.createTextNode(' '));
+      acts.appendChild(btn(ntConfirm === n.id ? 'Confirm delete' : 'Delete', ntConfirm === n.id ? 'danger' : 'ghost', async function () {
+        if (ntConfirm !== n.id) { ntConfirm = n.id; renderNotices(); return; }
+        ntConfirm = null; if (ntEditing === n.id) resetNoticeForm();
+        var r = await sb.from('notices').delete().eq('id', n.id);
+        if (r.error) toast('변경 내용이 저장되지 않았습니다. ' + r.error.message);
+        await loadNotices(); renderNotices();
+      }));
+      rows.appendChild(tr);
+    });
+    if (!S.notices.length) emptyRow(rows, 4, 'No notices yet.');
+  }
+  $('nt-cancel').addEventListener('click', resetNoticeForm);
+  onSubmit('notice-form', async function () {
+    var err = $('nt-err'); err.hidden = true;
+    var d = { title: $('nt-title').value.trim(), body: $('nt-body').value.trim(), is_public: $('nt-public').checked, pinned: $('nt-pinned').checked };
+    if (!d.title) return fail(err, '제목을 입력해 주세요.');
+    var r = await (ntEditing ? sb.from('notices').update(d).eq('id', ntEditing) : sb.from('notices').insert(d));
+    if (r.error) return fail(err, '공지가 저장되지 않았습니다. ' + r.error.message);
+    resetNoticeForm(); await loadNotices(); renderNotices();
+  });
+
+  function renderAll() { applyContent(); fillContentForm(); renderAuth(); renderMembers(); renderMemberAdmin(); renderSupplies(); renderCalendar(); renderPublications(); renderNews(); renderNotices(); renderMyProfile(); renderAdmin(); if (window.labShow) window.labShow(); }
 
   window.addEventListener('hashchange', function () {
     var n = (location.hash || '').slice(1);
