@@ -311,3 +311,36 @@ create policy news_photo_insert on storage.objects for insert to authenticated
 drop policy if exists news_photo_delete on storage.objects;
 create policy news_photo_delete on storage.objects for delete to authenticated
   using (bucket_id = 'news' and (public.is_admin() or (storage.foldername(name))[1] = auth.uid()::text));
+
+-- 12. Approved accounts appear on the Members page automatically ---------------
+alter table public.members add column if not exists account uuid unique references public.profiles (id) on delete set null;
+
+create or replace function public.sync_member_from_profile()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'approved' then
+    if exists (select 1 from public.members where account = new.id) then
+      if tg_op = 'UPDATE' and (new.name is distinct from old.name or new.position is distinct from old.position) then
+        update public.members
+          set name = new.name,
+              position = case when new.position <> '' then new.position else position end
+          where account = new.id;
+      end if;
+    else
+      update public.members set account = new.id
+        where id = (select id from public.members where account is null and email <> '' and lower(email) = lower(new.email) order by id limit 1);
+      if not found then
+        insert into public.members (name, position, status, account)
+        values (new.name, case when new.position <> '' then new.position else 'Intern' end, 'Current', new.id);
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.sync_member_from_profile() from public, anon, authenticated;
+
+drop trigger if exists profiles_sync_member on public.profiles;
+create trigger profiles_sync_member
+  after insert or update on public.profiles
+  for each row execute function public.sync_member_from_profile();

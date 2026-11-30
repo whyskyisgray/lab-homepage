@@ -694,7 +694,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     r[1].data.forEach(function (x) { S.settings[x.key] = x.value; });
   }
   async function refresh() { await loadPrivate(); renderAll(); }
-  async function act(query) { var r = await query; if (r.error) toast('변경 내용이 저장되지 않았습니다. ' + r.error.message); await refresh(); }
+  async function act(query) { var r = await query; if (r.error) toast('변경 내용이 저장되지 않았습니다. ' + r.error.message); await loadMembers(); await refresh(); }
   async function actMembers(query) { var r = await query; if (r.error) toast('변경 내용이 저장되지 않았습니다. ' + r.error.message); await loadMembers(); renderAll(); return !r.error; }
 
   /* top bar */
