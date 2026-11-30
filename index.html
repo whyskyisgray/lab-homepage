@@ -71,7 +71,8 @@ nav.main .dd-menu a[aria-current="page"] { font-weight: 600; }
 .label { display: inline-block; font-size: 18px; font-weight: 700; margin: 0 0 28px; padding-bottom: 4px; border-bottom: 3px solid var(--ink); }
 h2 { font-size: clamp(24px, 3vw, 32px); font-weight: 600; letter-spacing: -0.015em; line-height: 1.35; margin: 0 0 20px; text-wrap: balance; }
 h3 { font-size: 19px; font-weight: 600; line-height: 1.35; margin: 0 0 10px; }
-p { margin: 0 0 14px; }
+p { margin: 0 0 14px; text-wrap: pretty; }
+.nb { white-space: nowrap; }
 .muted { color: var(--gray-text); }
 
 .intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: center; }
@@ -92,13 +93,17 @@ p { margin: 0 0 14px; }
 .crops li { border: 1px solid var(--gray-3); background: var(--white); padding: 22px 28px; font-size: 19px; font-weight: 600; }
 .crops em { display: block; font-size: 14px; font-weight: 400; color: var(--gray-text); }
 
-.pi { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 56px; }
+.pi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 44px; max-width: 860px; }
+.pi .ptitle { font-size: 17px; font-weight: 500; margin: 0; }
+.pi .porg { color: var(--gray-text); margin: 0 0 12px; }
 .pi .name { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 4px; }
 .rows { margin: 0; }
 .rows div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--gray-2); font-size: 15px; }
 .rows div:first-child { border-top: 1px solid var(--gray-2); }
 .rows dt { color: var(--gray-text); font-variant-numeric: tabular-nums; }
 .rows dd { margin: 0; }
+.rows dd b { display: block; font-weight: 500; }
+.rows dd span { display: block; color: var(--gray-text); font-size: 14px; }
 
 .board { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; }
 .list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--gray-3); }
@@ -269,7 +274,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <section class="sec">
       <div class="wrap">
         <span class="label">About</span>
-        <h2 style="max-width:22em">Welcome to the Plant Bioinformatics Lab. at Kangwon National University.</h2>
+        <h2>Welcome to the <span class="nb">Plant Bioinformatics Lab.</span></h2>
         <p style="max-width:44em;color:#424245">We study plant genomics. By reading and comparing crop genomes, we find the genes behind important traits and apply that knowledge to crop improvement. Our goal is to help develop crops that stay productive under a changing climate.</p>
         <a class="btn" href="#research">Research areas <span aria-hidden="true">→</span></a>
       </div>
@@ -304,17 +309,18 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
             <div class="avatar" id="pi-photo">SL</div>
             <div>
               <p class="name" id="pi-name">Sae Hyun Lee, Ph.D.</p>
-              <p class="muted">Assistant Professor<br>Department of Applied Plant Sciences<br>College of Agriculture and Life Sciences<br>Kangwon National University</p>
+              <p class="ptitle">Assistant Professor</p>
+              <p class="porg">Department of Applied Plant Sciences, Kangwon National University</p>
               <p><a id="pi-email" href="mailto:saehyun.lee@kangwon.ac.kr">saehyun.lee@kangwon.ac.kr</a></p>
             </div>
           </div>
           <dl class="rows">
-            <div><dt>2026 to present</dt><dd>Assistant Professor, Kangwon National University</dd></div>
-            <div><dt>2024 to 2026</dt><dd>Postdoctoral Researcher, Texas A&amp;M AgriLife Research Center at Dallas</dd></div>
-            <div><dt>2024</dt><dd>Postdoctoral Scientist, Plant Genomics and Breeding Institute, Seoul</dd></div>
-            <div><dt>2019 to 2024</dt><dd>Ph.D., College of Agriculture and Life Sciences, Seoul National University</dd></div>
-            <div><dt>2017 to 2019</dt><dd>M.S., College of Agriculture and Life Sciences, Seoul National University</dd></div>
-            <div><dt>2011 to 2017</dt><dd>B.S., Kangwon National University</dd></div>
+            <div><dt>2026 to present</dt><dd><b>Assistant Professor</b><span>Kangwon National University</span></dd></div>
+            <div><dt>2024 to 2026</dt><dd><b>Postdoctoral Researcher</b><span>Texas A&amp;M AgriLife Research Center at Dallas</span></dd></div>
+            <div><dt>2024</dt><dd><b>Postdoctoral Scientist</b><span>Plant Genomics and Breeding Institute, Seoul</span></dd></div>
+            <div><dt>2019 to 2024</dt><dd><b>Ph.D.</b><span>College of Agriculture and Life Sciences, Seoul National University</span></dd></div>
+            <div><dt>2017 to 2019</dt><dd><b>M.S.</b><span>College of Agriculture and Life Sciences, Seoul National University</span></dd></div>
+            <div><dt>2011 to 2017</dt><dd><b>B.S.</b><span>Kangwon National University</span></dd></div>
           </dl>
         </div>
       </div>
