@@ -210,6 +210,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .lb .bar .grow { flex: 1; }
 @media (max-width: 860px) { .gal { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+.field textarea { font: inherit; font-weight: 400; font-size: 15px; line-height: 1.6; padding: 10px 12px; border: 1px solid var(--gray-3); background: var(--white); color: var(--ink); width: 100%; resize: vertical; }
+.news { max-width: 860px; padding: 28px 0; border-bottom: 1px solid var(--gray-2); }
+.news:first-child { padding-top: 0; }
+.news .date { font-size: 13px; color: var(--gray-text); font-variant-numeric: tabular-nums; margin: 0 0 6px; }
+.news h3 { font-size: 22px; letter-spacing: -0.01em; text-wrap: balance; }
+.news p { color: #424245; }
+.news .by { font-size: 13px; color: var(--gray-text); margin: 14px 0 0; }
+
 footer { background: var(--ink); color: var(--gray-1); padding: 48px 0 52px; font-size: 14px; }
 footer p { margin: 0 0 6px; }
 footer .dim { color: #a1a1a6; }
@@ -254,6 +262,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         </div>
       </div>
       <a href="#publications">Publications</a>
+      <a href="#news">News</a>
       <a href="#supplies" class="member-only" hidden>Supplies</a>
       <a href="#calendar" class="member-only" hidden>Calendar</a>
       <a href="#gallery" class="member-only" hidden>Gallery</a>
@@ -335,6 +344,26 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   <div class="page" data-page="alumni">
     <div class="banner sub"><div class="wrap"><p class="small">Members</p><h1>Alumni</h1></div></div>
     <div id="alumni-groups"></div>
+  </div>
+
+  <!-- NEWS -->
+  <div class="page" data-page="news">
+    <div class="banner sub"><div class="wrap"><p class="small">Plant Bioinformatics Lab.</p><h1>News</h1></div></div>
+    <section class="sec">
+      <div class="wrap">
+        <div class="block member-only" hidden>
+          <span class="label">Share lab news</span>
+          <form class="form" id="news-form" novalidate style="max-width:860px">
+            <p class="notice" style="margin:0">Please write it like a news article. Put what happened in the headline. In the first sentences say who, what, when and where. Write in the third person and in complete sentences, as a reporter would, so that a visitor from outside the lab can understand it.</p>
+            <label class="field" for="n-title">Headline<input type="text" id="n-title" autocomplete="off" placeholder="Lab member wins the Best Poster Award at the autumn meeting"></label>
+            <label class="field" for="n-body">Article<textarea id="n-body" rows="8"></textarea></label>
+            <p class="err" id="n-err" hidden></p>
+            <div class="row"><button type="submit" class="b" id="n-save">Post news</button><button type="button" class="b ghost" id="n-cancel" hidden>Cancel</button></div>
+          </form>
+        </div>
+        <div id="news-list"></div>
+      </div>
+    </section>
   </div>
 
   <!-- LOG IN -->
@@ -500,7 +529,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
             <form class="form" id="pub-form" novalidate>
               <h3 id="p-form-title">Add publication</h3>
               <label class="field" for="p-title">Title<input type="text" id="p-title" autocomplete="off"></label>
-              <label class="field" for="p-authors">Authors, separated by commas<input type="text" id="p-authors" autocomplete="off"></label>
+              <label class="field" for="p-authors">Authors, separated by commas. Add † after co-first authors and * after corresponding authors<input type="text" id="p-authors" autocomplete="off"></label>
               <label class="field" for="p-venue">Journal or preprint server<input type="text" id="p-venue" autocomplete="off"></label>
               <div class="fgrid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
                 <label class="field" for="p-year">Year<input type="number" id="p-year" min="1900" max="2100" step="1"></label>
@@ -555,6 +584,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <div class="banner sub"><div class="wrap"><p class="small">Plant Bioinformatics Lab.</p><h1>Publications</h1></div></div>
     <section class="sec">
       <div class="wrap">
+        <p class="muted" style="font-size:13px;margin:0 0 28px">† Co-first author &nbsp; * Corresponding author</p>
         <div id="pub-list"></div>
       </div>
     </section>
@@ -612,7 +642,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var HEADINGS = { 'Research Professor': 'Research professors', 'Postdoctoral Researcher': 'Postdoctoral researchers', 'Ph.D. Student': 'Ph.D. students', 'Integrated M.S./Ph.D. Student': 'Integrated M.S./Ph.D. students', 'M.S. Student': 'M.S. students', 'Undergraduate Researcher': 'Undergraduate researchers', 'Researcher': 'Researchers' };
   var CATS = ['Lab environment', 'Reagents', 'Consumables', 'Equipment', 'Computing', 'Other'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var S = { uid: null, email: '', accounts: [], supplies: [], settings: {}, members: [], photos: [], thumbs: {}, pubs: [] };
+  var S = { uid: null, email: '', accounts: [], supplies: [], settings: {}, members: [], photos: [], thumbs: {}, pubs: [], news: [] };
 
   /* helpers */
   function $(id) { return document.getElementById(id); }
@@ -1079,7 +1109,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       box.appendChild(t);
       if (w.authors) {
         var p = el('p');
-        w.authors.split(/,\s*/).forEach(function (n, i) { if (i) p.appendChild(document.createTextNode(', ')); p.appendChild(/^sae[- ]?hyun lee$/i.test(n.trim()) ? el('b', '', n) : document.createTextNode(n)); });
+        w.authors.split(/,\s*/).forEach(function (n, i) { if (i) p.appendChild(document.createTextNode(', ')); p.appendChild(/^sae[- ]?hyun lee$/i.test(n.replace(/[*†]/g, '').trim()) ? el('b', '', n) : document.createTextNode(n)); });
         box.appendChild(p);
       }
       var j = el('p', 'j', (w.venue ? w.venue + ', ' : '') + w.year); pubTags(w, j); box.appendChild(j);
@@ -1124,12 +1154,59 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     resetPubForm(); await loadPublications(); renderPublications();
   });
 
-  function renderAll() { renderAuth(); renderMembers(); renderMemberAdmin(); renderSupplies(); renderCalendar(); renderGallery(); renderPublications(); renderAdmin(); if (window.labShow) window.labShow(); }
+  /* news: everyone reads, approved members write */
+  var nEditing = null, nConfirm = null;
+  async function loadNews() {
+    var r = await sb.from('news').select('*').order('created_at', { ascending: false });
+    if (r.error) { toast('News could not be loaded. ' + r.error.message); return; }
+    S.news = r.data;
+  }
+  function resetNewsForm() { nEditing = null; $('news-form').reset(); $('n-save').textContent = 'Post news'; $('n-cancel').hidden = true; $('n-err').hidden = true; }
+  function renderNews() {
+    var host = $('news-list'), u = me(); host.textContent = '';
+    if (!S.news.length) host.appendChild(el('p', 'muted', 'No news yet.'));
+    S.news.forEach(function (n) {
+      var box = el('article', 'news');
+      box.appendChild(el('p', 'date', localDate(n.created_at)));
+      box.appendChild(el('h3', '', n.title));
+      n.body.split(/\n\s*\n|\n/).forEach(function (para) { if (para.trim()) box.appendChild(el('p', '', para.trim())); });
+      var foot = el('p', 'by', n.author_name ? 'Posted by ' + n.author_name : '');
+      if (u && (u.role === 'admin' || n.author === u.id)) {
+        foot.appendChild(document.createTextNode(' '));
+        foot.appendChild(btn('Edit', 'ghost', function () {
+          nEditing = n.id; $('n-title').value = n.title; $('n-body').value = n.body; $('n-save').textContent = 'Save changes'; $('n-cancel').hidden = false; $('n-err').hidden = true;
+          $('news-form').scrollIntoView({ block: 'center' }); $('n-title').focus();
+        }));
+        foot.appendChild(document.createTextNode(' '));
+        foot.appendChild(btn(nConfirm === n.id ? 'Confirm delete' : 'Delete', nConfirm === n.id ? 'danger' : 'ghost', async function () {
+          if (nConfirm !== n.id) { nConfirm = n.id; renderNews(); return; }
+          nConfirm = null; if (nEditing === n.id) resetNewsForm();
+          var r = await sb.from('news').delete().eq('id', n.id);
+          if (r.error) toast('The change was not saved. ' + r.error.message);
+          await loadNews(); renderNews();
+        }));
+      }
+      box.appendChild(foot); host.appendChild(box);
+    });
+  }
+  $('n-cancel').addEventListener('click', resetNewsForm);
+  onSubmit('news-form', async function () {
+    var err = $('n-err'); err.hidden = true;
+    var title = $('n-title').value.trim(), body = $('n-body').value.trim();
+    if (!title) return fail(err, 'Enter a headline.');
+    if (body.length < 30) return fail(err, 'Write the article in a few full sentences.');
+    var r = await (nEditing ? sb.from('news').update({ title: title, body: body }).eq('id', nEditing) : sb.from('news').insert({ title: title, body: body, author_name: me().name }));
+    if (r.error) return fail(err, 'The news was not saved. ' + r.error.message);
+    resetNewsForm(); await loadNews(); renderNews();
+  });
+
+  function renderAll() { renderAuth(); renderMembers(); renderMemberAdmin(); renderSupplies(); renderCalendar(); renderGallery(); renderPublications(); renderNews(); renderAdmin(); if (window.labShow) window.labShow(); }
 
   window.addEventListener('hashchange', function () {
     var n = (location.hash || '').slice(1);
     if (!sb) return;
     if (n === 'publications') loadPublications().then(renderPublications);
+    if (n === 'news') loadNews().then(renderNews);
     if (S.uid && ['supplies', 'calendar', 'gallery', 'admin'].indexOf(n) >= 0) refresh();
     if (['professor', 'members', 'alumni'].indexOf(n) >= 0) loadMembers().then(renderAll);
   });
@@ -1140,7 +1217,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     try {
       var s = await sb.auth.getSession();
       if (s.data && s.data.session) { S.uid = s.data.session.user.id; S.email = s.data.session.user.email; }
-      await Promise.all([loadMembers(), loadPublications(), loadPrivate()]);
+      await Promise.all([loadMembers(), loadPublications(), loadNews(), loadPrivate()]);
     } catch (e) { toast('The database could not be reached. ' + (e && e.message ? e.message : '')); }
     renderAll();
   })();

@@ -243,3 +243,29 @@ create policy publications_update on public.publications for update to authentic
 drop policy if exists publications_delete on public.publications;
 create policy publications_delete on public.publications for delete to authenticated
   using (public.is_admin());
+
+-- 9. Lab news: everyone reads, approved members write --------------------------
+create table if not exists public.news (
+  id bigint generated always as identity primary key,
+  title text not null,
+  body text not null,
+  author uuid not null default auth.uid() references public.profiles (id),
+  author_name text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.news enable row level security;
+grant select on public.news to anon, authenticated;
+grant insert, update, delete on public.news to authenticated;
+
+drop policy if exists news_select on public.news;
+create policy news_select on public.news for select to anon, authenticated
+  using (true);
+drop policy if exists news_insert on public.news;
+create policy news_insert on public.news for insert to authenticated
+  with check (public.is_approved() and author = auth.uid());
+drop policy if exists news_update on public.news;
+create policy news_update on public.news for update to authenticated
+  using (public.is_admin() or author = auth.uid()) with check (public.is_admin() or author = auth.uid());
+drop policy if exists news_delete on public.news;
+create policy news_delete on public.news for delete to authenticated
+  using (public.is_admin() or author = auth.uid());
