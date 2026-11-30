@@ -436,3 +436,6 @@ create policy notices_delete on public.notices for delete to authenticated
   using (public.is_admin());
 
 grant execute on function public.is_approved() to anon;
+
+alter table public.notices add column if not exists image text not null default '';
+alter table public.notices add column if not exists has_image boolean generated always as (image <> '') stored;

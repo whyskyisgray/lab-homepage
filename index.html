@@ -545,6 +545,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
               <h3 id="nt-form-title">Add notice</h3>
               <label class="field" for="nt-title">Title<input type="text" id="nt-title" autocomplete="off"></label>
               <label class="field" for="nt-body">Text<textarea id="nt-body" rows="6"></textarea></label>
+              <label class="field" for="nt-photo">Image (선택)<input type="file" id="nt-photo" accept="image/*"></label>
+              <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-noimg" id="nt-noimg-row" hidden><input type="checkbox" id="nt-noimg"> 지금 들어 있는 이미지 지우기</label>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-public"><input type="checkbox" id="nt-public"> 로그인하지 않은 방문자에게도 보이기</label>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-pinned"><input type="checkbox" id="nt-pinned"> 맨 위에 고정</label>
               <p class="muted" style="font-size:13px;margin:0">공지는 Home의 About 아래에 나옵니다. 체크하지 않은 공지는 로그인한 구성원에게만 보입니다.</p>
@@ -1359,11 +1361,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   /* notices: written by administrators, listed on Home under About */
   var ntEditing = null, ntConfirm = null;
   async function loadNotices() {
-    var r = await sb.from('notices').select('*').order('created_at', { ascending: false });
+    var r = await sb.from('notices').select('id,title,body,is_public,pinned,created_at,has_image').order('created_at', { ascending: false });
     if (r.error) { S.notices = []; return; }
     S.notices = r.data.slice().sort(function (a, b) { return (b.pinned - a.pinned) || (a.created_at < b.created_at ? 1 : -1); });
   }
-  function resetNoticeForm() { ntEditing = null; $('notice-form').reset(); $('nt-form-title').textContent = 'Add notice'; $('nt-save').textContent = 'Add notice'; $('nt-cancel').hidden = true; $('nt-err').hidden = true; }
+  var noticeImages = {};
+  function blobToDataUrl(blob) { return new Promise(function (resolve, reject) { var fr = new FileReader(); fr.onload = function () { resolve(fr.result); }; fr.onerror = function () { reject(new Error('사진을 읽지 못했습니다.')); }; fr.readAsDataURL(blob); }); }
+  function resetNoticeForm() { ntEditing = null; $('notice-form').reset(); $('nt-noimg-row').hidden = true; $('nt-form-title').textContent = 'Add notice'; $('nt-save').textContent = 'Add notice'; $('nt-cancel').hidden = true; $('nt-err').hidden = true; }
   function renderNotices() {
     var sec = $('home-notices'), host = $('notice-list'); host.textContent = '';
     sec.hidden = !S.notices.length && !me();
@@ -1377,6 +1381,14 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var body = el('div', 'nt-body');
       (n.body || '').split(/\n/).forEach(function (para) { if (para.trim()) body.appendChild(el('p', '', para.trim())); });
       if (!body.childNodes.length) body.appendChild(el('p', 'muted', n.title));
+      if (n.has_image) {
+        d.addEventListener('toggle', async function () {
+          if (!d.open || body.querySelector('img')) return;
+          if (!noticeImages[n.id]) { var q = await sb.from('notices').select('image').eq('id', n.id); noticeImages[n.id] = q.data && q.data[0] ? q.data[0].image : ''; }
+          if (noticeImages[n.id] && !body.querySelector('img')) { var im = document.createElement('img'); im.src = noticeImages[n.id]; im.alt = n.title; im.style.cssText = 'display:block;max-width:100%;margin-top:14px'; body.appendChild(im); }
+        });
+        sm.insertBefore(el('span', 'tag', 'Image'), sm.lastChild);
+      }
       d.appendChild(body); host.appendChild(d);
     });
     var rows = $('notice-rows'); rows.textContent = '';
@@ -1387,6 +1399,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var acts = cell(tr, '', 'acts');
       acts.appendChild(btn('Edit', 'ghost', function () {
         ntEditing = n.id; $('nt-title').value = n.title; $('nt-body').value = n.body; $('nt-public').checked = n.is_public; $('nt-pinned').checked = n.pinned;
+        $('nt-photo').value = ''; $('nt-noimg').checked = false; $('nt-noimg-row').hidden = !n.has_image;
         $('nt-form-title').textContent = 'Edit notice'; $('nt-save').textContent = 'Save changes'; $('nt-cancel').hidden = false; $('nt-err').hidden = true; $('nt-title').focus();
       }));
       acts.appendChild(document.createTextNode(' '));
@@ -1406,6 +1419,10 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     var err = $('nt-err'); err.hidden = true;
     var d = { title: $('nt-title').value.trim(), body: $('nt-body').value.trim(), is_public: $('nt-public').checked, pinned: $('nt-pinned').checked };
     if (!d.title) return fail(err, '제목을 입력해 주세요.');
+    var file = ($('nt-photo').files || [])[0];
+    if (file) { try { d.image = await blobToDataUrl(await resize(file, 1200)); } catch (e) { return fail(err, e.message); } }
+    else if (ntEditing && $('nt-noimg').checked) d.image = '';
+    if (ntEditing) delete noticeImages[ntEditing];
     var r = await (ntEditing ? sb.from('notices').update(d).eq('id', ntEditing) : sb.from('notices').insert(d));
     if (r.error) return fail(err, '공지가 저장되지 않았습니다. ' + r.error.message);
     resetNoticeForm(); await loadNotices(); renderNotices();
