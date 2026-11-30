@@ -372,6 +372,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
           <span id="s-summary" class="muted"></span>
           <span class="grow"></span>
           <span id="s-copied" class="muted" role="status"></span>
+          <select id="s-scope" class="admin-only" aria-label="Rows to download" style="font:inherit;font-size:13px;padding:5px 8px;border:1px solid var(--gray-3);background:var(--white);color:var(--ink)" hidden><option value="open">Not ordered only</option><option value="all">All requests</option></select>
+          <button type="button" class="b sm admin-only" id="s-xlsx" hidden>Download Excel</button>
           <button type="button" class="b ghost sm" id="s-copy">Copy table for Excel</button>
         </div>
         <div class="tbl-wrap">
@@ -665,6 +667,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       if (!u) fail(info, p && p.status === 'rejected' ? 'This sign-up request was declined. Contact the administrator.' : 'You are signed in as ' + S.email + '. The account is waiting for approval by the administrator.');
     }
     document.querySelectorAll('.member-only').forEach(function (a) { a.hidden = !u; });
+    document.querySelectorAll('.admin-only').forEach(function (a) { a.hidden = !(u && u.role === 'admin'); });
   }
 
   /* log in and sign up */
@@ -854,6 +857,32 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     var out = $('s-copied');
     try { navigator.clipboard.writeText(lines.join('\n')).then(function () { out.textContent = 'Copied. Paste into Excel.'; }, function () { out.textContent = 'The browser blocked copying.'; }); }
     catch (e) { out.textContent = 'The browser blocked copying.'; }
+  });
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) { var t = document.createElement('script'); t.src = src; t.onload = resolve; t.onerror = function () { reject(new Error('The Excel library could not be loaded.')); }; document.head.appendChild(t); });
+  }
+  function buildWorkbook(XLSX, list) {
+    var head = ['카테고리', '항목', '기타(규격 등)', '단가', '개수', '금액', '링크', '구매처', '주문여부', '수령여부', '주문자', '신청일'];
+    var rows = list.map(function (r) { return [r.cat, r.item, r.spec, r.price, r.qty, r.price * r.qty, r.link, r.vendor, r.ordered ? 'O' : '', r.received ? 'O' : '', nameOf(r.by), r.date]; });
+    var total = list.reduce(function (a, r) { return a + r.price * r.qty; }, 0);
+    rows.push(['', '', '', '', '합계', total, '', '', '', '', '', '']);
+    var ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
+    list.forEach(function (r, i) { var c = ws[XLSX.utils.encode_cell({ r: i + 1, c: 6 })]; if (c) c.l = { Target: r.link }; });
+    for (var i = 1; i <= rows.length; i++) [3, 5].forEach(function (c) { var x = ws[XLSX.utils.encode_cell({ r: i, c: c })]; if (x && typeof x.v === 'number') x.z = '#,##0'; });
+    ws['!cols'] = [16, 44, 18, 12, 6, 12, 40, 12, 9, 9, 14, 12].map(function (w) { return { wch: w }; });
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '물품 신청');
+    return wb;
+  }
+  $('s-xlsx').addEventListener('click', async function () {
+    var out = $('s-copied'), b = $('s-xlsx'); b.disabled = true; out.textContent = 'Preparing the file.';
+    try {
+      if (!window.XLSX) await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+      var list = S.supplies.filter(function (r) { return $('s-scope').value === 'all' || !r.ordered; });
+      window.XLSX.writeFile(buildWorkbook(window.XLSX, list), 'supply-requests-' + todayStr() + '.xlsx');
+      out.textContent = list.length + (list.length === 1 ? ' request downloaded.' : ' requests downloaded.');
+    } catch (e) { out.textContent = e.message || 'The file could not be made.'; }
+    b.disabled = false;
   });
 
   /* calendar */
