@@ -258,8 +258,10 @@ create table if not exists public.news (
   body text not null,
   author uuid not null default auth.uid() references public.profiles (id),
   author_name text not null default '',
+  image_path text not null default '',
   created_at timestamptz not null default now()
 );
+alter table public.news add column if not exists image_path text not null default '';
 alter table public.news enable row level security;
 grant select on public.news to anon, authenticated;
 grant insert, update, delete on public.news to authenticated;
@@ -298,3 +300,14 @@ create policy site_content_update on public.site_content for update to authentic
 drop policy if exists site_content_delete on public.site_content;
 create policy site_content_delete on public.site_content for delete to authenticated
   using (public.is_admin());
+
+-- 11. Photos for news posts: public to read, approved members upload -----------
+insert into storage.buckets (id, name, public) values ('news', 'news', true)
+on conflict (id) do nothing;
+
+drop policy if exists news_photo_insert on storage.objects;
+create policy news_photo_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'news' and public.is_approved() and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists news_photo_delete on storage.objects;
+create policy news_photo_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'news' and (public.is_admin() or (storage.foldername(name))[1] = auth.uid()::text));
