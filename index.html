@@ -49,6 +49,12 @@ nav.main { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 34px; fo
 nav.main a { color: var(--ink); display: flex; align-items: center; padding: 10px 0; border-bottom: 3px solid transparent; border-top: 3px solid transparent; }
 nav.main a:hover { color: var(--gray-text); text-decoration: none; }
 nav.main a[aria-current="page"] { border-bottom-color: var(--ink); }
+.dd { position: relative; display: flex; }
+.dd-menu { display: none; position: absolute; top: 100%; left: -18px; min-width: 190px; background: var(--white); border: 1px solid var(--gray-2); border-top: 0; padding: 6px 0; z-index: 12; }
+.dd:hover .dd-menu, .dd:focus-within .dd-menu { display: block; }
+nav.main .dd-menu a { display: block; padding: 10px 18px; border: 0; font-size: 15px; font-weight: 400; }
+nav.main .dd-menu a:hover { background: var(--gray-1); color: var(--ink); }
+nav.main .dd-menu a[aria-current="page"] { font-weight: 600; }
 
 /* pages */
 .js .page { display: none; }
@@ -234,7 +240,14 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <nav class="main" aria-label="Main menu">
       <a href="#home">Home</a>
       <a href="#research">Research</a>
-      <a href="#members">Members</a>
+      <div class="dd">
+        <a href="#professor" data-group="professor members alumni" aria-haspopup="true">Members</a>
+        <div class="dd-menu">
+          <a href="#professor">Professor</a>
+          <a href="#members">Members</a>
+          <a href="#alumni">Alumni</a>
+        </div>
+      </div>
       <a href="#publications">Publications</a>
       <a href="#supplies" class="member-only" hidden>Supplies</a>
       <a href="#calendar" class="member-only" hidden>Calendar</a>
@@ -281,8 +294,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   </div>
 
   <!-- MEMBERS -->
-  <div class="page" data-page="members">
-    <div class="banner sub"><div class="wrap"><p class="small">Plant Bioinformatics Lab.</p><h1>Members</h1></div></div>
+  <div class="page" data-page="professor">
+    <div class="banner sub"><div class="wrap"><p class="small">Members</p><h1>Professor</h1></div></div>
     <section class="sec">
       <div class="wrap">
         <span class="label">Professor</span>
@@ -306,7 +319,16 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         </div>
       </div>
     </section>
+  </div>
+
+  <div class="page" data-page="members">
+    <div class="banner sub"><div class="wrap"><p class="small">Members</p><h1>Members</h1></div></div>
     <div id="member-groups"></div>
+  </div>
+
+  <div class="page" data-page="alumni">
+    <div class="banner sub"><div class="wrap"><p class="small">Members</p><h1>Alumni</h1></div></div>
+    <div id="alumni-groups"></div>
   </div>
 
   <!-- LOG IN -->
@@ -557,7 +579,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (!found) name = 'home';
     pages.forEach(function (p) { p.classList.toggle('on', p.dataset.page === name); });
     links.forEach(function (a) {
-      if (a.getAttribute('href') === '#' + name) a.setAttribute('aria-current', 'page');
+      if (a.getAttribute('href') === '#' + name || (a.dataset.group || '').split(' ').indexOf(name) >= 0) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     });
     if (noScroll !== true) window.scrollTo(0, 0);
@@ -565,6 +587,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   window.addEventListener('hashchange', show);
   show();
   window.labShow = function () { show(true); };
+  document.querySelectorAll('.dd-menu a').forEach(function (a) { a.addEventListener('click', function () { a.blur(); }); });
 })();
 
 </script>
@@ -729,14 +752,18 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var list = S.members.filter(function (m) { return m.role === r && m.status === 'Current'; });
       if (list.length) groups.push([HEADINGS[r], list, false]);
     });
+    function section(target, title, list, former, i) {
+      var sec = el('section', 'sec' + (i % 2 === 1 ? ' gray' : '')), w = el('div', 'wrap'), grid = el('div', 'people');
+      if (title) w.appendChild(el('span', 'label', title));
+      list.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (m) { grid.appendChild(personCard(m, former)); });
+      w.appendChild(grid); sec.appendChild(w); target.appendChild(sec);
+    }
+    function none(target, text) { var sec = el('section', 'sec'), w = el('div', 'wrap'); w.appendChild(el('p', 'muted', text)); sec.appendChild(w); target.appendChild(sec); }
+    groups.forEach(function (g, i) { section(host, g[0], g[1], false, i); });
+    if (!groups.length) none(host, 'No members are listed yet.');
+    var ahost = $('alumni-groups'); ahost.textContent = '';
     var alumni = S.members.filter(function (m) { return m.status === 'Alumni'; }).sort(byRoleThenName);
-    if (alumni.length) groups.push(['Alumni', alumni, true]);
-    groups.forEach(function (g, i) {
-      var sec = el('section', 'sec' + (i % 2 === 0 ? ' gray' : '')), w = el('div', 'wrap'), grid = el('div', 'people');
-      w.appendChild(el('span', 'label', g[0]));
-      g[1].slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (m) { grid.appendChild(personCard(m, g[2])); });
-      w.appendChild(grid); sec.appendChild(w); host.appendChild(sec);
-    });
+    if (alumni.length) section(ahost, '', alumni, true, 0); else none(ahost, 'No alumni are listed yet.');
   }
 
   /* admin: member profiles */
@@ -1122,7 +1149,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (n === 'publications') loadPublications();
     if (!sb) return;
     if (S.uid && ['supplies', 'calendar', 'gallery', 'admin'].indexOf(n) >= 0) refresh();
-    if (n === 'members') loadMembers().then(renderAll);
+    if (['professor', 'members', 'alumni'].indexOf(n) >= 0) loadMembers().then(renderAll);
   });
 
   resetMemberForm(); renderAll();
