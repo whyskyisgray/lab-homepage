@@ -8,15 +8,22 @@ create table if not exists public.profiles (
   email text not null,
   role text not null default 'member' check (role in ('member', 'admin')),
   status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  position text not null default '',
   created_at timestamptz not null default now()
 );
+alter table public.profiles add column if not exists position text not null default '';
 
 -- Every new sign-up gets a profile that waits for approval.
 create or replace function public.handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
-  insert into public.profiles (id, name, email)
-  values (new.id, coalesce(nullif(new.raw_user_meta_data ->> 'name', ''), split_part(new.email, '@', 1)), new.email);
+  insert into public.profiles (id, name, email, position)
+  values (
+    new.id,
+    coalesce(nullif(new.raw_user_meta_data ->> 'name', ''), split_part(new.email, '@', 1)),
+    new.email,
+    coalesce(new.raw_user_meta_data ->> 'position', '')
+  );
   return new;
 end;
 $$;
@@ -159,7 +166,7 @@ drop policy if exists members_delete on public.members;
 create policy members_delete on public.members for delete to authenticated
   using (public.is_admin());
 
--- 6. Photo gallery for approved members ---------------------------------------
+-- 6. Photo gallery (no longer used by the site, kept so existing databases match) --
 create table if not exists public.photos (
   id bigint generated always as identity primary key,
   album text not null,
@@ -269,3 +276,25 @@ create policy news_update on public.news for update to authenticated
 drop policy if exists news_delete on public.news;
 create policy news_delete on public.news for delete to authenticated
   using (public.is_admin() or author = auth.uid());
+
+-- 10. Text on the public pages that the administrator can edit -----------------
+create table if not exists public.site_content (
+  key text primary key,
+  value text not null default ''
+);
+alter table public.site_content enable row level security;
+grant select on public.site_content to anon, authenticated;
+grant insert, update, delete on public.site_content to authenticated;
+
+drop policy if exists site_content_select on public.site_content;
+create policy site_content_select on public.site_content for select to anon, authenticated
+  using (true);
+drop policy if exists site_content_insert on public.site_content;
+create policy site_content_insert on public.site_content for insert to authenticated
+  with check (public.is_admin());
+drop policy if exists site_content_update on public.site_content;
+create policy site_content_update on public.site_content for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists site_content_delete on public.site_content;
+create policy site_content_delete on public.site_content for delete to authenticated
+  using (public.is_admin());
