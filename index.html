@@ -408,7 +408,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         <p class="notice">가입은 요청 방식입니다. 관리자가 승인한 뒤에 구성원 메뉴를 쓸 수 있습니다.</p>
         <form class="form narrow" id="signup-form" novalidate>
           <h3>Request an account</h3>
-          <label class="field" for="u-name">Name<input type="text" id="u-name" autocomplete="off"></label>
+          <label class="field" for="u-name">Name in English<input type="text" id="u-name" autocomplete="off" placeholder="Gildong Hong"></label>
+          <label class="field" for="u-name-ko">Name in Korean<input type="text" id="u-name-ko" autocomplete="off" placeholder="홍길동"></label>
           <label class="field" for="u-position">Position<select id="u-position"></select></label>
           <label class="field" for="u-email">Email<input type="email" id="u-email" autocomplete="username"></label>
           <label class="field" for="u-pass">Password (8자 이상)<input type="password" id="u-pass" autocomplete="new-password"></label>
@@ -476,6 +477,36 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
           <iframe id="c-frame" title="Lab calendar" style="display:block;width:100%;height:max(1100px, 100vh);border:1px solid var(--gray-3);background:var(--white)"></iframe>
           <p class="muted" style="font-size:13px;margin-top:12px">달력이 비어 보이거나 로그인을 요구하면, 캘린더를 공유받은 구글 계정으로 이 브라우저에서 로그인해 주세요. 버튼을 눌러 구글 캘린더에서 열 수도 있습니다.</p>
         </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MY PROFILE -->
+  <div class="page" data-page="profile">
+    <div class="banner sub"><div class="wrap"><p class="small">Members only</p><h1>My profile</h1></div></div>
+    <section class="sec">
+      <div class="wrap">
+        <form class="form" id="my-form" novalidate style="max-width:640px">
+          <p class="muted" style="font-size:13px;margin:0">여기서 고친 이름, 직위, 연구 주제, 사진은 공개 Members 페이지에 그대로 나옵니다. 이메일은 적은 경우에만 공개됩니다.</p>
+          <label class="field" for="my-name">Name in English<input type="text" id="my-name" autocomplete="off" placeholder="Gildong Hong"></label>
+          <label class="field" for="my-name-ko">Name in Korean<input type="text" id="my-name-ko" autocomplete="off" placeholder="홍길동"></label>
+          <label class="field" for="my-position">Position<select id="my-position"></select></label>
+          <label class="field" for="my-topic">Research topic (선택)<input type="text" id="my-topic" autocomplete="off"></label>
+          <label class="field" for="my-email">Email shown on the Members page (선택)<input type="email" id="my-email" autocomplete="off"></label>
+          <div class="field">
+            <span>Photo (선택, 정사각형으로 잘립니다)</span>
+            <div class="photo-row">
+              <div class="avatar" id="my-preview"></div>
+              <div style="display:grid;gap:8px;justify-items:start">
+                <input type="file" id="my-photo" accept="image/*" aria-label="Photo file">
+                <button type="button" class="b ghost sm" id="my-photo-clear">Remove photo</button>
+              </div>
+            </div>
+          </div>
+          <p class="err" id="my-err" hidden></p>
+          <p class="ok" id="my-ok" role="status" hidden></p>
+          <div class="row"><button type="submit" class="b">Save</button></div>
+        </form>
       </div>
     </section>
   </div>
@@ -667,7 +698,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   function nameOf(id) { var a = acct(id); return a ? a.name : 'Unknown'; }
 
   window.labGuard = function (name) {
-    if ((name === 'supplies' || name === 'calendar') && !me()) return 'login';
+    if ((name === 'supplies' || name === 'calendar' || name === 'profile') && !me()) return 'login';
     if (name === 'admin' && !isAdmin()) return 'login';
     return name;
   };
@@ -676,7 +707,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   async function loadMembers() {
     var r = await sb.from('members').select('*').order('id');
     if (r.error) { toast('구성원 목록을 불러오지 못했습니다. ' + r.error.message); return; }
-    S.members = r.data.map(function (m) { return { id: m.id, name: m.name, role: m.position, status: m.status, topic: m.topic || '', email: m.email || '', photo: m.photo || '' }; });
+    S.members = r.data.map(function (m) { return { id: m.id, account: m.account || null, name: m.name, name_ko: m.name_ko || '', role: m.position, status: m.status, topic: m.topic || '', email: m.email || '', photo: m.photo || '' }; });
   }
   async function loadPrivate() {
     S.accounts = []; S.supplies = []; S.settings = {}; S.photos = [];
@@ -706,7 +737,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (!S.uid) { link('Sign up', '#signup'); sep(); link('Log in', '#login'); }
     else {
       var p = acct(S.uid);
-      box.appendChild(el('span', '', u ? u.name : (p ? p.name : S.email) + (p && p.status === 'rejected' ? ' (declined)' : ' (waiting for approval)')));
+      if (u) link(u.name, '#profile'); else box.appendChild(el('span', '', (p ? p.name : S.email) + (p && p.status === 'rejected' ? ' (declined)' : ' (waiting for approval)')));
       if (u && u.role === 'admin') { sep(); link('Admin', '#admin'); }
       sep();
       var out = el('button', '', 'Log out'); out.type = 'button';
@@ -728,16 +759,17 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     S.uid = r.data.user.id; S.email = r.data.user.email; $('l-pass').value = '';
     await loadPrivate();
     var u = me(), target = (location.hash || '').slice(1);
-    if (u && (['supplies', 'calendar', 'admin'].indexOf(target) < 0 || (target === 'admin' && u.role !== 'admin'))) location.hash = '#supplies';
+    if (u && (['supplies', 'calendar', 'profile', 'admin'].indexOf(target) < 0 || (target === 'admin' && u.role !== 'admin'))) location.hash = '#supplies';
     renderAll();
   });
   onSubmit('signup-form', async function (form) {
     var err = $('u-err'), ok = $('u-ok'); err.hidden = true; ok.hidden = true;
-    var name = $('u-name').value.trim(), email = $('u-email').value.trim(), pass = $('u-pass').value, position = $('u-position').value;
-    if (!name) return fail(err, '이름을 입력해 주세요.');
+    var name = $('u-name').value.trim(), ko = $('u-name-ko').value.trim(), email = $('u-email').value.trim(), pass = $('u-pass').value, position = $('u-position').value;
+    if (!name) return fail(err, '영문 이름을 입력해 주세요.');
+    if (!ko) return fail(err, '한국어 이름을 입력해 주세요.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(err, '올바른 이메일 주소를 입력해 주세요.');
     if (pass.length < 8) return fail(err, '비밀번호는 8자 이상으로 정해 주세요.');
-    var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { name: name, position: position } } });
+    var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { name: name, name_ko: ko, position: position } } });
     if (r.error) return fail(err, /already registered/i.test(r.error.message) ? '이 이메일로 만든 계정이 이미 있습니다. 로그인해 주세요.' : r.error.message);
     form.reset(); $('u-position').value = 'Intern';
     if (r.data.session) {
@@ -753,12 +785,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (m && m.photo) { var img = document.createElement('img'); img.src = m.photo; img.alt = 'Photo of ' + m.name; box.appendChild(img); }
     else if (m) box.textContent = initials(m.name);
   }
+  function fullName(m) { return m.name + (m.name_ko && m.name_ko !== m.name ? ' (' + m.name_ko + ')' : ''); }
   function avatar(m) { var a = el('div', 'avatar'); fillAvatar(a, m); return a; }
   function byRoleThenName(a, b) { return ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name); }
   function personCard(m, former) {
     var c = el('div', 'person');
     var t = el('div');
-    c.appendChild(avatar(m)); c.appendChild(t); t.appendChild(el('p', 'pname', m.name));
+    c.appendChild(avatar(m)); c.appendChild(t); t.appendChild(el('p', 'pname', fullName(m)));
     t.appendChild(el('p', '', (former ? 'Former ' : '') + m.role));
     if (m.topic) t.appendChild(el('p', '', m.topic));
     if (m.email) { var p = el('p'); var a = el('a', '', m.email); a.href = 'mailto:' + m.email; p.appendChild(a); t.appendChild(p); }
@@ -767,28 +800,20 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   function renderMembers() {
     var pi = S.members.filter(function (m) { return m.role === 'Professor' && m.status === 'Current'; })[0];
     if (pi) {
-      $('pi-name').textContent = pi.name;
+      $('pi-name').textContent = fullName(pi);
       var e = $('pi-email'); e.textContent = pi.email; e.href = 'mailto:' + pi.email;
       fillAvatar($('pi-photo'), pi);
     }
     var host = $('member-groups'); host.textContent = '';
-    var groups = [];
-    ROLES.slice(1).forEach(function (r) {
-      var list = S.members.filter(function (m) { return m.role === r && m.status === 'Current'; });
-      if (list.length) groups.push([HEADINGS[r], list, false]);
-    });
-    function section(target, title, list, former, i) {
-      var sec = el('section', 'sec' + (i % 2 === 1 ? ' gray' : '')), w = el('div', 'wrap'), grid = el('div', 'people');
-      if (title) w.appendChild(el('span', 'label', title));
-      list.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (m) { grid.appendChild(personCard(m, former)); });
-      w.appendChild(grid); sec.appendChild(w); target.appendChild(sec);
+    function grid(target, list, former, emptyText) {
+      var sec = el('section', 'sec'), w = el('div', 'wrap');
+      if (list.length) { var g = el('div', 'people'); list.forEach(function (m) { g.appendChild(personCard(m, former)); }); w.appendChild(g); }
+      else w.appendChild(el('p', 'muted', emptyText));
+      sec.appendChild(w); target.appendChild(sec);
     }
-    function none(target, text) { var sec = el('section', 'sec'), w = el('div', 'wrap'); w.appendChild(el('p', 'muted', text)); sec.appendChild(w); target.appendChild(sec); }
-    groups.forEach(function (g, i) { section(host, g[0], g[1], false, i); });
-    if (!groups.length) none(host, 'No members are listed yet.');
+    grid(host, S.members.filter(function (m) { return m.role !== 'Professor' && m.status === 'Current'; }).sort(byRoleThenName), false, 'No members are listed yet.');
     var ahost = $('alumni-groups'); ahost.textContent = '';
-    var alumni = S.members.filter(function (m) { return m.status === 'Alumni'; }).sort(byRoleThenName);
-    if (alumni.length) section(ahost, '', alumni, true, 0); else none(ahost, 'No alumni are listed yet.');
+    grid(ahost, S.members.filter(function (m) { return m.status === 'Alumni'; }).sort(byRoleThenName), true, 'No alumni are listed yet.');
   }
 
   /* admin: member profiles */
@@ -978,15 +1003,16 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         var ni = document.createElement('input'); ni.type = 'text'; ni.id = 'ae-name'; ni.value = a.name; ni.setAttribute('aria-label', 'Name'); ni.style.cssText = 'font:inherit;padding:6px 8px;border:1px solid var(--gray-3);width:100%;min-width:120px';
         var ps = document.createElement('select'); ps.id = 'ae-position'; ps.setAttribute('aria-label', 'Position'); ps.style.cssText = 'font:inherit;padding:6px 8px;border:1px solid var(--gray-3);background:var(--white)';
         ROLES.forEach(function (r) { ps.appendChild(el('option', '', r)); }); if (ROLES.indexOf(a.position) >= 0) ps.value = a.position; else ps.value = 'Intern';
-        cell(tr, '').appendChild(ni); cell(tr, a.email); cell(tr, '').appendChild(ps);
-      } else { cell(tr, a.name); cell(tr, a.email); cell(tr, a.position || ''); }
+        var ki = document.createElement('input'); ki.type = 'text'; ki.id = 'ae-name-ko'; ki.value = a.name_ko || ''; ki.placeholder = '한국어 이름'; ki.setAttribute('aria-label', 'Name in Korean'); ki.style.cssText = ni.style.cssText + ';margin-top:6px';
+        var nc = cell(tr, ''); nc.appendChild(ni); nc.appendChild(ki); cell(tr, a.email); cell(tr, '').appendChild(ps);
+      } else { cell(tr, a.name + (a.name_ko && a.name_ko !== a.name ? ' (' + a.name_ko + ')' : '')); cell(tr, a.email); cell(tr, a.position || ''); }
       cell(tr, a.role === 'admin' ? 'Administrator' : 'Member');
       cell(tr, '').appendChild(el('span', 'tag' + (a.status === 'approved' ? ' on' : a.status === 'pending' ? ' wait' : ''), a.status === 'approved' ? 'Approved' : a.status === 'pending' ? 'Waiting' : 'Declined'));
       var acts = cell(tr, '', 'acts');
       if (aEditing === a.id) {
         acts.appendChild(btn('Save', '', function () {
           var name = $('ae-name').value.trim(); if (!name) { toast('이름을 입력해 주세요.'); return; }
-          var patch = { name: name, position: $('ae-position').value }; aEditing = null;
+          var patch = { name: name, name_ko: $('ae-name-ko').value.trim(), position: $('ae-position').value }; aEditing = null;
           act(sb.from('profiles').update(patch).eq('id', a.id));
         }));
         acts.appendChild(document.createTextNode(' '));
@@ -1244,14 +1270,62 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     closeNewsForm(); await loadNews(); renderNews();
   });
 
-  function renderAll() { applyContent(); fillContentForm(); renderAuth(); renderMembers(); renderMemberAdmin(); renderSupplies(); renderCalendar(); renderPublications(); renderNews(); renderAdmin(); if (window.labShow) window.labShow(); }
+  /* my profile: each member edits their own name, position and public details */
+  var myPhoto = '', myLoadedFor = null;
+  function squarePhoto(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onerror = function () { reject(new Error('파일을 읽지 못했습니다.')); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var s = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 320;
+          c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 320, 320);
+          resolve(c.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = function () { reject(new Error('이미지로 읽을 수 없는 파일입니다. JPG나 PNG 파일을 골라 주세요.')); };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  function myMember() { return S.members.filter(function (m) { return m.account === S.uid; })[0] || null; }
+  function renderMyProfile() {
+    var u = me(); if (!u) { myLoadedFor = null; return; }
+    if (myLoadedFor === u.id) return;
+    var m = myMember(), sel = $('my-position'); sel.textContent = '';
+    ROLES.filter(function (r) { return r !== 'Professor' || u.role === 'admin'; }).forEach(function (r) { sel.appendChild(el('option', '', r)); });
+    $('my-name').value = u.name || ''; $('my-name-ko').value = u.name_ko || '';
+    sel.value = ROLES.indexOf(u.position) >= 0 ? u.position : (m && ROLES.indexOf(m.role) >= 0 ? m.role : 'Intern');
+    $('my-topic').value = m ? m.topic : ''; $('my-email').value = m ? m.email : ''; myPhoto = m ? m.photo : '';
+    fillAvatar($('my-preview'), { name: u.name || '?', photo: myPhoto });
+    $('my-err').hidden = true; $('my-ok').hidden = true; myLoadedFor = u.id;
+  }
+  $('my-photo').addEventListener('change', async function () {
+    var file = ($('my-photo').files || [])[0]; if (!file) return;
+    try { myPhoto = await squarePhoto(file); fillAvatar($('my-preview'), { name: $('my-name').value || '?', photo: myPhoto }); $('my-err').hidden = true; }
+    catch (e) { fail($('my-err'), e.message); }
+  });
+  $('my-photo-clear').addEventListener('click', function () { myPhoto = ''; $('my-photo').value = ''; fillAvatar($('my-preview'), { name: $('my-name').value || '?', photo: '' }); });
+  onSubmit('my-form', async function () {
+    var err = $('my-err'), ok = $('my-ok'); err.hidden = true; ok.hidden = true;
+    var name = $('my-name').value.trim(), ko = $('my-name-ko').value.trim(), email = $('my-email').value.trim();
+    if (!name) return fail(err, '영문 이름을 입력해 주세요.');
+    if (!ko) return fail(err, '한국어 이름을 입력해 주세요.');
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(err, '올바른 이메일 주소를 입력해 주세요.');
+    var r = await sb.rpc('update_my_profile', { p_name: name, p_name_ko: ko, p_position: $('my-position').value, p_topic: $('my-topic').value.trim(), p_email: email, p_photo: myPhoto });
+    if (r.error) return fail(err, '저장되지 않았습니다. ' + r.error.message);
+    myLoadedFor = null; await loadMembers(); await refresh(); fail($('my-ok'), '저장했습니다. Members 페이지에 바로 반영됩니다.');
+  });
+
+  function renderAll() { applyContent(); fillContentForm(); renderAuth(); renderMembers(); renderMemberAdmin(); renderSupplies(); renderCalendar(); renderPublications(); renderNews(); renderMyProfile(); renderAdmin(); if (window.labShow) window.labShow(); }
 
   window.addEventListener('hashchange', function () {
     var n = (location.hash || '').slice(1);
     if (!sb) return;
     if (n === 'publications') loadPublications().then(renderPublications);
     if (n === 'news' || /^news-\d+$/.test(n)) { renderNews(); loadNews().then(renderNews); }
-    if (S.uid && ['supplies', 'calendar', 'admin'].indexOf(n) >= 0) refresh();
+    if (S.uid && ['supplies', 'calendar', 'profile', 'admin'].indexOf(n) >= 0) refresh();
     if (['professor', 'members', 'alumni'].indexOf(n) >= 0) loadMembers().then(renderAll);
   });
 

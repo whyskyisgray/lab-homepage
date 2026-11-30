@@ -344,3 +344,65 @@ drop trigger if exists profiles_sync_member on public.profiles;
 create trigger profiles_sync_member
   after insert or update on public.profiles
   for each row execute function public.sync_member_from_profile();
+
+-- 13. Korean names and self-service profile editing ----------------------------
+-- These definitions replace the earlier versions of the same functions above.
+alter table public.profiles add column if not exists name_ko text not null default '';
+alter table public.members add column if not exists name_ko text not null default '';
+
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, name, name_ko, email, position)
+  values (
+    new.id,
+    coalesce(nullif(new.raw_user_meta_data ->> 'name', ''), split_part(new.email, '@', 1)),
+    coalesce(new.raw_user_meta_data ->> 'name_ko', ''),
+    new.email,
+    coalesce(new.raw_user_meta_data ->> 'position', '')
+  );
+  return new;
+end;
+$$;
+revoke execute on function public.handle_new_user() from public, anon, authenticated;
+
+create or replace function public.sync_member_from_profile()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'approved' then
+    if exists (select 1 from public.members where account = new.id) then
+      if tg_op = 'UPDATE' and (new.name is distinct from old.name or new.name_ko is distinct from old.name_ko or new.position is distinct from old.position) then
+        update public.members
+          set name = new.name,
+              name_ko = new.name_ko,
+              position = case when new.position <> '' then new.position else position end
+          where account = new.id;
+      end if;
+    else
+      update public.members set account = new.id
+        where id = (select id from public.members where account is null and email <> '' and lower(email) = lower(new.email) order by id limit 1);
+      if not found then
+        insert into public.members (name, name_ko, position, status, account)
+        values (new.name, new.name_ko, case when new.position <> '' then new.position else 'Intern' end, 'Current', new.id);
+      end if;
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke execute on function public.sync_member_from_profile() from public, anon, authenticated;
+
+-- A member changes only their own name, position and public profile, never role or approval.
+create or replace function public.update_my_profile(p_name text, p_name_ko text, p_position text, p_topic text, p_email text, p_photo text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_approved() then raise exception 'This account is not approved.'; end if;
+  if coalesce(trim(p_name), '') = '' or coalesce(trim(p_name_ko), '') = '' then raise exception 'Both names are required.'; end if;
+  if p_position = 'Professor' and not public.is_admin() then raise exception 'This position cannot be chosen.'; end if;
+  if length(coalesce(p_photo, '')) > 400000 then raise exception 'The photo is too large.'; end if;
+  update public.profiles set name = trim(p_name), name_ko = trim(p_name_ko), position = coalesce(p_position, position) where id = auth.uid();
+  update public.members set topic = coalesce(p_topic, ''), email = coalesce(p_email, ''), photo = coalesce(p_photo, '') where account = auth.uid();
+end;
+$$;
+revoke execute on function public.update_my_profile(text, text, text, text, text, text) from public, anon;
+grant execute on function public.update_my_profile(text, text, text, text, text, text) to authenticated;
