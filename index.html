@@ -196,6 +196,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .pub .t a { color: var(--ink); }
 .pub .t a:hover { color: var(--link); }
 .pub p { font-size: 14px; color: var(--gray-text); margin: 0; }
+.pub p b { color: var(--ink); font-weight: 600; }
 .pub .j { color: var(--ink); margin-top: 2px; }
 
 /* gallery */
@@ -487,6 +488,32 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
             <div class="row"><button type="submit" class="b">Save</button></div>
           </form>
         </div>
+        <div class="block">
+          <span class="label">Publications</span>
+          <div class="admin-grid">
+            <div class="tbl-wrap">
+              <table class="tbl">
+                <thead><tr><th>Date</th><th>Title</th><th>Journal</th><th></th></tr></thead>
+                <tbody id="pub-rows"></tbody>
+              </table>
+            </div>
+            <form class="form" id="pub-form" novalidate>
+              <h3 id="p-form-title">Add publication</h3>
+              <label class="field" for="p-title">Title<input type="text" id="p-title" autocomplete="off"></label>
+              <label class="field" for="p-authors">Authors, separated by commas<input type="text" id="p-authors" autocomplete="off"></label>
+              <label class="field" for="p-venue">Journal or preprint server<input type="text" id="p-venue" autocomplete="off"></label>
+              <div class="fgrid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+                <label class="field" for="p-year">Year<input type="number" id="p-year" min="1900" max="2100" step="1"></label>
+                <label class="field" for="p-month">Month<input type="number" id="p-month" min="1" max="12" step="1"></label>
+                <label class="field" for="p-kind">Type<select id="p-kind"><option>Article</option><option>Preprint</option></select></label>
+              </div>
+              <label class="field" for="p-note">Label (optional, for example Accepted)<input type="text" id="p-note" autocomplete="off"></label>
+              <label class="field" for="p-url">Link (optional, DOI address)<input type="url" id="p-url" placeholder="https://doi.org/" autocomplete="off"></label>
+              <p class="err" id="p-err" hidden></p>
+              <div class="row"><button type="submit" class="b" id="p-save">Add publication</button><button type="button" class="b ghost" id="p-cancel" hidden>Cancel</button></div>
+            </form>
+          </div>
+        </div>
         <span class="label">Member profiles on the public page</span>
         <div class="admin-grid">
           <div class="tbl-wrap">
@@ -528,7 +555,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <div class="banner sub"><div class="wrap"><p class="small">Plant Bioinformatics Lab.</p><h1>Publications</h1></div></div>
     <section class="sec">
       <div class="wrap">
-        <div id="pub-list"><p class="muted">Loading publications.</p></div>
+        <div id="pub-list"></div>
       </div>
     </section>
   </div>
@@ -585,7 +612,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var HEADINGS = { 'Research Professor': 'Research professors', 'Postdoctoral Researcher': 'Postdoctoral researchers', 'Ph.D. Student': 'Ph.D. students', 'Integrated M.S./Ph.D. Student': 'Integrated M.S./Ph.D. students', 'M.S. Student': 'M.S. students', 'Undergraduate Researcher': 'Undergraduate researchers', 'Researcher': 'Researchers' };
   var CATS = ['Lab environment', 'Reagents', 'Consumables', 'Equipment', 'Computing', 'Other'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var S = { uid: null, email: '', accounts: [], supplies: [], settings: {}, members: [], photos: [], thumbs: {} };
+  var S = { uid: null, email: '', accounts: [], supplies: [], settings: {}, members: [], photos: [], thumbs: {}, pubs: [] };
 
   /* helpers */
   function $(id) { return document.getElementById(id); }
@@ -1030,67 +1057,90 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     await act(sb.from('photos').delete().eq('id', p.id));
   });
 
-  /* publications: the ORCID record is the list, OpenAlex adds the authors */
-  var ORCID = '0009-0001-4243-7812', pubsStarted = false;
+  /* publications: kept in the database, edited on the Admin page */
+  var pEditing = null, pConfirm = null;
   async function loadPublications() {
-    if (pubsStarted) return; pubsStarted = true;
-    var host = $('pub-list'), works = [];
-    try {
-      var r = await fetch('https://pub.orcid.org/v3.0/' + ORCID + '/works', { headers: { Accept: 'application/json' } });
-      if (!r.ok) throw new Error('ORCID ' + r.status);
-      ((await r.json()).group || []).forEach(function (g) {
-        var w = g['work-summary'] && g['work-summary'][0]; if (!w) return;
-        var ids = (w['external-ids'] && w['external-ids']['external-id']) || [], doi = '';
-        ids.forEach(function (x) { if (x['external-id-type'] === 'doi' && !doi) doi = String(x['external-id-value']).replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').toLowerCase(); });
-        var d = w['publication-date'] || {};
-        works.push({ title: (w.title && w.title.title && w.title.title.value) || 'Untitled', journal: (w['journal-title'] && w['journal-title'].value) || '', year: (d.year && d.year.value) || '', month: (d.month && d.month.value) || '00', doi: doi, url: (w.url && w.url.value) || '', authors: '' });
-      });
-    } catch (e) { pubsStarted = false; host.textContent = ''; host.appendChild(el('p', 'muted', 'The publication list could not be loaded. Reload the page to try again.')); return; }
-    try {
-      var dois = works.map(function (w) { return w.doi; }).filter(Boolean);
-      for (var i = 0; i < dois.length; i += 50) {
-        var q = await fetch('https://api.openalex.org/works?per-page=50&select=doi,authorships&filter=doi:' + dois.slice(i, i + 50).map(encodeURIComponent).join('|'));
-        if (!q.ok) break;
-        ((await q.json()).results || []).forEach(function (o) {
-          var key = String(o.doi || '').replace(/^https?:\/\/doi\.org\//i, '').toLowerCase();
-          var names = (o.authorships || []).map(function (a) { return a.author && a.author.display_name; }).filter(Boolean).join(', ');
-          works.forEach(function (w) { if (w.doi === key) w.authors = names; });
-        });
-      }
-    } catch (e) {}
-    works.sort(function (a, b) { return (b.year + b.month).localeCompare(a.year + a.month) || a.title.localeCompare(b.title); });
-    host.textContent = '';
-    if (!works.length) { host.appendChild(el('p', 'muted', 'No publications are listed yet.')); return; }
+    var r = await sb.from('publications').select('*').order('year', { ascending: false });
+    if (r.error) { toast('The publication list could not be loaded. ' + r.error.message); return; }
+    S.pubs = r.data.slice().sort(function (a, b) { return b.year - a.year || b.month - a.month || a.title.localeCompare(b.title); });
+  }
+  function pubTags(w, box) {
+    if (w.kind === 'Preprint') { box.appendChild(document.createTextNode(' ')); box.appendChild(el('span', 'tag', 'Preprint')); }
+    if (w.note) { box.appendChild(document.createTextNode(' ')); box.appendChild(el('span', 'tag on', w.note)); }
+  }
+  function renderPublications() {
+    var host = $('pub-list'); host.textContent = '';
+    if (!S.pubs.length) { host.appendChild(el('p', 'muted', 'No publications are listed yet.')); }
     var year = null;
-    works.forEach(function (w) {
-      if (w.year !== year) { year = w.year; var h = el('div', 'pub-year'); h.appendChild(el('span', 'label', year || 'Year not given')); host.appendChild(h); }
-      var box = el('div', 'pub'), t = el('p', 't'), link = w.doi ? 'https://doi.org/' + w.doi : w.url;
-      if (link) { var a = el('a', '', w.title); a.href = link; a.target = '_blank'; a.rel = 'noopener'; t.appendChild(a); } else t.textContent = w.title;
+    S.pubs.forEach(function (w) {
+      if (w.year !== year) { year = w.year; var h = el('div', 'pub-year'); h.appendChild(el('span', 'label', String(year))); host.appendChild(h); }
+      var box = el('div', 'pub'), t = el('p', 't');
+      if (w.url) { var a = el('a', '', w.title); a.href = w.url; a.target = '_blank'; a.rel = 'noopener'; t.appendChild(a); } else t.textContent = w.title;
       box.appendChild(t);
-      if (w.authors) box.appendChild(el('p', '', w.authors));
-      if (w.journal) box.appendChild(el('p', 'j', w.journal + (w.year ? ', ' + w.year : '')));
+      if (w.authors) {
+        var p = el('p');
+        w.authors.split(/,\s*/).forEach(function (n, i) { if (i) p.appendChild(document.createTextNode(', ')); p.appendChild(/^sae[- ]?hyun lee$/i.test(n.trim()) ? el('b', '', n) : document.createTextNode(n)); });
+        box.appendChild(p);
+      }
+      var j = el('p', 'j', (w.venue ? w.venue + ', ' : '') + w.year); pubTags(w, j); box.appendChild(j);
       host.appendChild(box);
     });
+    var rows = $('pub-rows'); rows.textContent = '';
+    if (!isAdmin()) return;
+    S.pubs.forEach(function (w) {
+      var tr = el('tr');
+      cell(tr, w.year + '-' + pad(w.month), 'num'); var tc = cell(tr, w.title, 'item'); pubTags(w, tc); cell(tr, w.venue);
+      var acts = cell(tr, '', 'acts');
+      acts.appendChild(btn('Edit', 'ghost', function () {
+        pEditing = w.id; $('p-title').value = w.title; $('p-authors').value = w.authors; $('p-venue').value = w.venue; $('p-year').value = w.year; $('p-month').value = w.month; $('p-kind').value = w.kind; $('p-note').value = w.note; $('p-url').value = w.url;
+        $('p-form-title').textContent = 'Edit publication'; $('p-save').textContent = 'Save changes'; $('p-cancel').hidden = false; $('p-err').hidden = true; $('p-title').focus();
+      }));
+      acts.appendChild(document.createTextNode(' '));
+      acts.appendChild(btn(pConfirm === w.id ? 'Confirm delete' : 'Delete', pConfirm === w.id ? 'danger' : 'ghost', async function () {
+        if (pConfirm !== w.id) { pConfirm = w.id; renderPublications(); return; }
+        pConfirm = null; if (pEditing === w.id) resetPubForm();
+        var r = await sb.from('publications').delete().eq('id', w.id);
+        if (r.error) toast('The change was not saved. ' + r.error.message);
+        await loadPublications(); renderPublications();
+      }));
+      rows.appendChild(tr);
+    });
+    if (!S.pubs.length) emptyRow(rows, 4, 'No publications yet.');
   }
+  function resetPubForm() {
+    pEditing = null; $('pub-form').reset(); $('p-year').value = new Date().getFullYear(); $('p-month').value = new Date().getMonth() + 1;
+    $('p-form-title').textContent = 'Add publication'; $('p-save').textContent = 'Add publication'; $('p-cancel').hidden = true; $('p-err').hidden = true;
+  }
+  $('p-cancel').addEventListener('click', resetPubForm);
+  onSubmit('pub-form', async function () {
+    var err = $('p-err'); err.hidden = true;
+    var d = { title: $('p-title').value.trim(), authors: $('p-authors').value.trim(), venue: $('p-venue').value.trim(), year: Number($('p-year').value), month: Number($('p-month').value), kind: $('p-kind').value, note: $('p-note').value.trim(), url: $('p-url').value.trim() };
+    if (!d.title) return fail(err, 'Enter the title.');
+    if (!(d.year >= 1900 && d.year <= 2100)) return fail(err, 'Enter the year as four digits.');
+    if (!(d.month >= 1 && d.month <= 12)) return fail(err, 'Enter the month as a number from 1 to 12.');
+    if (d.url && !/^https?:\/\//i.test(d.url)) return fail(err, 'The link must start with https://');
+    var r = await (pEditing ? sb.from('publications').update(d).eq('id', pEditing) : sb.from('publications').insert(d));
+    if (r.error) return fail(err, 'The publication was not saved. ' + r.error.message);
+    resetPubForm(); await loadPublications(); renderPublications();
+  });
 
-  function renderAll() { renderAuth(); renderMembers(); renderMemberAdmin(); renderSupplies(); renderCalendar(); renderGallery(); renderAdmin(); if (window.labShow) window.labShow(); }
+  function renderAll() { renderAuth(); renderMembers(); renderMemberAdmin(); renderSupplies(); renderCalendar(); renderGallery(); renderPublications(); renderAdmin(); if (window.labShow) window.labShow(); }
 
   window.addEventListener('hashchange', function () {
     var n = (location.hash || '').slice(1);
-    if (n === 'publications') loadPublications();
     if (!sb) return;
+    if (n === 'publications') loadPublications().then(renderPublications);
     if (S.uid && ['supplies', 'calendar', 'gallery', 'admin'].indexOf(n) >= 0) refresh();
     if (['professor', 'members', 'alumni'].indexOf(n) >= 0) loadMembers().then(renderAll);
   });
 
-  resetMemberForm(); renderAll();
-  if ((location.hash || '').slice(1) === 'publications') loadPublications();
+  resetMemberForm(); resetPubForm(); renderAll();
   (async function () {
     if (!sb) { toast('The database library could not be loaded. Check the network connection and reload the page.'); return; }
     try {
       var s = await sb.auth.getSession();
       if (s.data && s.data.session) { S.uid = s.data.session.user.id; S.email = s.data.session.user.email; }
-      await Promise.all([loadMembers(), loadPrivate()]);
+      await Promise.all([loadMembers(), loadPublications(), loadPrivate()]);
     } catch (e) { toast('The database could not be reached. ' + (e && e.message ? e.message : '')); }
     renderAll();
   })();

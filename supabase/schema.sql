@@ -213,3 +213,33 @@ create policy settings_insert on public.settings for insert to authenticated
 drop policy if exists settings_update on public.settings;
 create policy settings_update on public.settings for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
+
+-- 8. Publication list shown on the public Publications page -------------------
+create table if not exists public.publications (
+  id bigint generated always as identity primary key,
+  title text not null,
+  authors text not null default '',
+  venue text not null default '',
+  year integer not null,
+  month integer not null default 1 check (month between 1 and 12),
+  kind text not null default 'Article' check (kind in ('Article', 'Preprint')),
+  note text not null default '',
+  url text not null default '',
+  created_at timestamptz not null default now()
+);
+alter table public.publications enable row level security;
+grant select on public.publications to anon, authenticated;
+grant insert, update, delete on public.publications to authenticated;
+
+drop policy if exists publications_select on public.publications;
+create policy publications_select on public.publications for select to anon, authenticated
+  using (true);
+drop policy if exists publications_insert on public.publications;
+create policy publications_insert on public.publications for insert to authenticated
+  with check (public.is_admin());
+drop policy if exists publications_update on public.publications;
+create policy publications_update on public.publications for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists publications_delete on public.publications;
+create policy publications_delete on public.publications for delete to authenticated
+  using (public.is_admin());
