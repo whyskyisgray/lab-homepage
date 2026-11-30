@@ -967,15 +967,34 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   });
 
   /* admin: accounts */
+  var aEditing = null;
   function renderAdmin() {
     var rows = $('acct-rows'); rows.textContent = '';
     if (!isAdmin()) return;
     var order = { pending: 0, approved: 1, rejected: 2 };
     S.accounts.slice().sort(function (a, b) { return order[a.status] - order[b.status] || a.name.localeCompare(b.name); }).forEach(function (a) {
       var tr = el('tr');
-      cell(tr, a.name); cell(tr, a.email); cell(tr, a.position || ''); cell(tr, a.role === 'admin' ? 'Administrator' : 'Member');
+      if (aEditing === a.id) {
+        var ni = document.createElement('input'); ni.type = 'text'; ni.id = 'ae-name'; ni.value = a.name; ni.setAttribute('aria-label', 'Name'); ni.style.cssText = 'font:inherit;padding:6px 8px;border:1px solid var(--gray-3);width:100%;min-width:120px';
+        var ps = document.createElement('select'); ps.id = 'ae-position'; ps.setAttribute('aria-label', 'Position'); ps.style.cssText = 'font:inherit;padding:6px 8px;border:1px solid var(--gray-3);background:var(--white)';
+        ROLES.forEach(function (r) { ps.appendChild(el('option', '', r)); }); if (ROLES.indexOf(a.position) >= 0) ps.value = a.position; else ps.value = 'Intern';
+        cell(tr, '').appendChild(ni); cell(tr, a.email); cell(tr, '').appendChild(ps);
+      } else { cell(tr, a.name); cell(tr, a.email); cell(tr, a.position || ''); }
+      cell(tr, a.role === 'admin' ? 'Administrator' : 'Member');
       cell(tr, '').appendChild(el('span', 'tag' + (a.status === 'approved' ? ' on' : a.status === 'pending' ? ' wait' : ''), a.status === 'approved' ? 'Approved' : a.status === 'pending' ? 'Waiting' : 'Declined'));
       var acts = cell(tr, '', 'acts');
+      if (aEditing === a.id) {
+        acts.appendChild(btn('Save', '', function () {
+          var name = $('ae-name').value.trim(); if (!name) { toast('이름을 입력해 주세요.'); return; }
+          var patch = { name: name, position: $('ae-position').value }; aEditing = null;
+          act(sb.from('profiles').update(patch).eq('id', a.id));
+        }));
+        acts.appendChild(document.createTextNode(' '));
+        acts.appendChild(btn('Cancel', 'ghost', function () { aEditing = null; renderAdmin(); }));
+        rows.appendChild(tr); return;
+      }
+      acts.appendChild(btn('Edit', 'ghost', function () { aEditing = a.id; renderAdmin(); }));
+      acts.appendChild(document.createTextNode(' '));
       function set(patch) { return function () { act(sb.from('profiles').update(patch).eq('id', a.id)); }; }
       if (a.status !== 'approved') acts.appendChild(btn('Approve', '', set({ status: 'approved' })));
       if (a.status === 'pending') { acts.appendChild(document.createTextNode(' ')); acts.appendChild(btn('Decline', 'ghost', set({ status: 'rejected' }))); }
