@@ -29,7 +29,7 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--link); outline-
 
 /* utility bar */
 .util { background: var(--ink); color: var(--gray-1); font-size: 12px; }
-.util .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; min-height: 36px; }
+.util .wrap { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 16px; min-height: 36px; }
 .util a, .util button { color: var(--gray-1); font: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 .util a:hover, .util button:hover { text-decoration: underline; }
 .util .right { display: flex; align-items: center; gap: 14px; }
@@ -96,7 +96,7 @@ p { margin: 0 0 14px; text-wrap: pretty; }
 .pi { display: grid; grid-template-columns: minmax(0, 1fr); gap: 44px; max-width: 860px; }
 .pi .ptitle { font-size: 17px; font-weight: 500; margin: 0; }
 .pi .porg { color: var(--gray-text); margin: 0 0 12px; }
-.pi .name { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 4px; }
+.pi .name { text-wrap: balance; font-size: 30px; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 4px; }
 .rows { margin: 0; }
 .rows div { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--gray-2); font-size: 15px; }
 .rows div:first-child { border-top: 1px solid var(--gray-2); }
@@ -232,7 +232,6 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 
 <div class="util">
   <div class="wrap">
-    <a href="https://www.kangwon.ac.kr/">Kangwon National University</a>
     <div class="right" id="auth-area"></div>
   </div>
 </div>
