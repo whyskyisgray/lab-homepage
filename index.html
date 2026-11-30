@@ -549,8 +549,10 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-noimg" id="nt-noimg-row" hidden><input type="checkbox" id="nt-noimg"> 지금 들어 있는 이미지 지우기</label>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-public"><input type="checkbox" id="nt-public"> 로그인하지 않은 방문자에게도 보이기</label>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-pinned"><input type="checkbox" id="nt-pinned"> 맨 위에 고정</label>
+              <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-mail"><input type="checkbox" id="nt-mail" checked> 승인된 구성원 모두에게 이메일로도 보내기</label>
               <p class="muted" style="font-size:13px;margin:0">공지는 Home의 About 아래에 나옵니다. 체크하지 않은 공지는 로그인한 구성원에게만 보입니다.</p>
               <p class="err" id="nt-err" hidden></p>
+              <p class="ok" id="nt-ok" role="status" hidden></p>
               <div class="row"><button type="submit" class="b" id="nt-save">Add notice</button><button type="button" class="b ghost" id="nt-cancel" hidden>Cancel</button></div>
             </form>
           </div>
@@ -1367,7 +1369,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   var noticeImages = {};
   function blobToDataUrl(blob) { return new Promise(function (resolve, reject) { var fr = new FileReader(); fr.onload = function () { resolve(fr.result); }; fr.onerror = function () { reject(new Error('사진을 읽지 못했습니다.')); }; fr.readAsDataURL(blob); }); }
-  function resetNoticeForm() { ntEditing = null; $('notice-form').reset(); $('nt-noimg-row').hidden = true; $('nt-form-title').textContent = 'Add notice'; $('nt-save').textContent = 'Add notice'; $('nt-cancel').hidden = true; $('nt-err').hidden = true; }
+  function resetNoticeForm() { ntEditing = null; $('notice-form').reset(); $('nt-mail').checked = true; $('nt-noimg-row').hidden = true; $('nt-form-title').textContent = 'Add notice'; $('nt-save').textContent = 'Add notice'; $('nt-cancel').hidden = true; $('nt-err').hidden = true; }
   function renderNotices() {
     var sec = $('home-notices'), host = $('notice-list'); host.textContent = '';
     sec.hidden = !S.notices.length && !me();
@@ -1399,7 +1401,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var acts = cell(tr, '', 'acts');
       acts.appendChild(btn('Edit', 'ghost', function () {
         ntEditing = n.id; $('nt-title').value = n.title; $('nt-body').value = n.body; $('nt-public').checked = n.is_public; $('nt-pinned').checked = n.pinned;
-        $('nt-photo').value = ''; $('nt-noimg').checked = false; $('nt-noimg-row').hidden = !n.has_image;
+        $('nt-photo').value = ''; $('nt-mail').checked = false; $('nt-noimg').checked = false; $('nt-noimg-row').hidden = !n.has_image;
         $('nt-form-title').textContent = 'Edit notice'; $('nt-save').textContent = 'Save changes'; $('nt-cancel').hidden = false; $('nt-err').hidden = true; $('nt-title').focus();
       }));
       acts.appendChild(document.createTextNode(' '));
@@ -1423,9 +1425,18 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (file) { try { d.image = await blobToDataUrl(await resize(file, 1200)); } catch (e) { return fail(err, e.message); } }
     else if (ntEditing && $('nt-noimg').checked) d.image = '';
     if (ntEditing) delete noticeImages[ntEditing];
-    var r = await (ntEditing ? sb.from('notices').update(d).eq('id', ntEditing) : sb.from('notices').insert(d));
+    var mail = $('nt-mail').checked, ok = $('nt-ok'); ok.hidden = true;
+    var r = await (ntEditing ? sb.from('notices').update(d).eq('id', ntEditing).select('id') : sb.from('notices').insert(d).select('id'));
     if (r.error) return fail(err, '공지가 저장되지 않았습니다. ' + r.error.message);
+    var savedId = r.data && r.data[0] ? r.data[0].id : ntEditing;
     resetNoticeForm(); await loadNotices(); renderNotices();
+    if (!mail || !savedId) { fail(ok, '공지를 저장했습니다.'); return; }
+    fail(ok, '공지를 저장했습니다. 이메일을 보내는 중입니다.');
+    var m = await sb.functions.invoke('notify-notice', { body: { id: savedId } });
+    var detail = m.data;
+    if (m.error) { try { detail = await m.error.context.json(); } catch (e) { detail = { error: m.error.message }; } }
+    if (detail && typeof detail.sent === 'number') fail(ok, '공지를 저장했고 ' + detail.sent + '명에게 이메일을 보냈습니다.');
+    else { ok.hidden = true; fail(err, '공지는 저장했지만 이메일은 보내지 못했습니다. ' + ((detail && detail.error) || '')); }
   });
 
   function renderAll() { applyContent(); fillContentForm(); renderAuth(); renderMembers(); renderMemberAdmin(); renderSupplies(); renderCalendar(); renderPublications(); renderNews(); renderNotices(); renderMyProfile(); renderAdmin(); if (window.labShow) window.labShow(); }
