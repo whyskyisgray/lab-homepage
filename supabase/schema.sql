@@ -151,3 +151,40 @@ create policy members_update on public.members for update to authenticated
 drop policy if exists members_delete on public.members;
 create policy members_delete on public.members for delete to authenticated
   using (public.is_admin());
+
+-- 6. Photo gallery for approved members ---------------------------------------
+create table if not exists public.photos (
+  id bigint generated always as identity primary key,
+  album text not null,
+  caption text not null default '',
+  path text not null,
+  thumb_path text not null,
+  uploaded_by uuid not null default auth.uid() references public.profiles (id),
+  created_at timestamptz not null default now()
+);
+alter table public.photos enable row level security;
+grant select, insert, delete on public.photos to authenticated;
+
+drop policy if exists photos_select on public.photos;
+create policy photos_select on public.photos for select to authenticated
+  using (public.is_approved());
+drop policy if exists photos_insert on public.photos;
+create policy photos_insert on public.photos for insert to authenticated
+  with check (public.is_approved() and uploaded_by = auth.uid());
+drop policy if exists photos_delete on public.photos;
+create policy photos_delete on public.photos for delete to authenticated
+  using (public.is_admin() or uploaded_by = auth.uid());
+
+-- Private storage bucket. Files live in a folder named after the uploader's account id.
+insert into storage.buckets (id, name, public) values ('gallery', 'gallery', false)
+on conflict (id) do nothing;
+
+drop policy if exists gallery_read on storage.objects;
+create policy gallery_read on storage.objects for select to authenticated
+  using (bucket_id = 'gallery' and public.is_approved());
+drop policy if exists gallery_insert on storage.objects;
+create policy gallery_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'gallery' and public.is_approved() and (storage.foldername(name))[1] = auth.uid()::text);
+drop policy if exists gallery_delete on storage.objects;
+create policy gallery_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'gallery' and (public.is_admin() or (storage.foldername(name))[1] = auth.uid()::text));
