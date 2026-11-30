@@ -172,6 +172,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
   .fgrid .span2, .fgrid .span4 { grid-column: auto; }
 }
 
+.toast { position: fixed; left: 24px; right: 24px; bottom: 24px; max-width: 560px; margin: 0 auto; background: var(--ink); color: var(--white); padding: 12px 16px; font-size: 14px; z-index: 20; }
+.b:disabled { opacity: 0.5; cursor: default; }
+
 footer { background: var(--ink); color: var(--gray-1); padding: 48px 0 52px; font-size: 14px; }
 footer p { margin: 0 0 6px; }
 footer .dim { color: #a1a1a6; }
@@ -306,10 +309,11 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <div class="banner sub"><div class="wrap"><p class="small">Plant Bioinformatics Lab</p><h1>Log in</h1></div></div>
     <section class="sec">
       <div class="wrap">
-        <p class="notice">Preview mode. Log in uses the email only. Passwords are added when the database is connected. The administrator account is saehyun.lee@kangwon.ac.kr.</p>
+        <p class="notice" id="l-info" hidden></p>
         <form class="form narrow" id="login-form" novalidate>
           <h3>Members only</h3>
-          <label class="field" for="l-email">Email<input type="email" id="l-email" autocomplete="off"></label>
+          <label class="field" for="l-email">Email<input type="email" id="l-email" autocomplete="username"></label>
+          <label class="field" for="l-pass">Password<input type="password" id="l-pass" autocomplete="current-password"></label>
           <p class="err" id="l-err" hidden></p>
           <div class="row"><button type="submit" class="b">Log in</button><a class="b ghost" href="#signup">Sign up</a></div>
         </form>
@@ -326,7 +330,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         <form class="form narrow" id="signup-form" novalidate>
           <h3>Request an account</h3>
           <label class="field" for="u-name">Name<input type="text" id="u-name" autocomplete="off"></label>
-          <label class="field" for="u-email">Email<input type="email" id="u-email" autocomplete="off"></label>
+          <label class="field" for="u-email">Email<input type="email" id="u-email" autocomplete="username"></label>
+          <label class="field" for="u-pass">Password (8 characters or more)<input type="password" id="u-pass" autocomplete="new-password"></label>
           <p class="err" id="u-err" hidden></p>
           <p class="ok" id="u-ok" hidden></p>
           <div class="row"><button type="submit" class="b">Send request</button></div>
@@ -421,7 +426,6 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <div class="banner sub"><div class="wrap"><p class="small">Plant Bioinformatics Lab</p><h1>Admin</h1></div></div>
     <section class="sec">
       <div class="wrap">
-        <p class="notice">Preview mode. Changes are kept only in this browser until the database and admin log in are connected.</p>
         <div class="block">
           <span class="label">Accounts</span>
           <div class="tbl-wrap">
@@ -492,6 +496,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 
 </main>
 
+<div class="toast" id="app-msg" role="status" hidden></div>
+
 <footer>
   <div class="wrap">
     <p>College of Agriculture and Life Sciences, Kangwon National University</p>
@@ -523,164 +529,48 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   window.labShow = function () { show(true); };
 })();
 
-/* members and admin */
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.118.0/dist/umd/supabase.js"></script>
+<script>
 (function () {
+  var SUPABASE_URL = 'https://zwonzhskvokkqxusutpm.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_1uPVcO_uG8-xpO2o3N-hxQ_zAdCJLsB';
+  var sb = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
   var ROLES = ['Professor', 'Research Professor', 'Postdoctoral Researcher', 'Ph.D. Student', 'Integrated M.S./Ph.D. Student', 'M.S. Student', 'Undergraduate Researcher', 'Researcher'];
   var HEADINGS = { 'Research Professor': 'Research professors', 'Postdoctoral Researcher': 'Postdoctoral researchers', 'Ph.D. Student': 'Ph.D. students', 'Integrated M.S./Ph.D. Student': 'Integrated M.S./Ph.D. students', 'M.S. Student': 'M.S. students', 'Undergraduate Researcher': 'Undergraduate researchers', 'Researcher': 'Researchers' };
-  var KEY = 'lab-members-v1';
-  var members = [
-    { id: 'pi', name: 'Sae Hyun Lee, Ph.D.', role: 'Professor', status: 'Current', topic: '', email: 'saehyun.lee@kangwon.ac.kr', photo: '' },
-    { id: 's1', name: 'Sample Member A', role: 'Postdoctoral Researcher', status: 'Current', topic: 'Sample entry, delete in Admin', email: '', photo: '' },
-    { id: 's2', name: 'Sample Member B', role: 'Ph.D. Student', status: 'Current', topic: 'Sample entry, delete in Admin', email: '', photo: '' },
-    { id: 's3', name: 'Sample Member C', role: 'Undergraduate Researcher', status: 'Current', topic: 'Sample entry, delete in Admin', email: '', photo: '' }
-  ];
-  try { var saved = JSON.parse(localStorage.getItem(KEY)); if (Array.isArray(saved) && saved.length) members = saved; } catch (e) {}
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(members)); } catch (e) {} }
-
-  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
-  function initials(name) { return name.replace(/,.*$/, '').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase(); }
-  function fillAvatar(box, m) {
-    box.textContent = '';
-    if (m && m.photo) { var img = document.createElement('img'); img.src = m.photo; img.alt = 'Photo of ' + m.name; box.appendChild(img); }
-    else if (m) box.textContent = initials(m.name);
-  }
-  function avatar(m) { var a = el('div', 'avatar'); fillAvatar(a, m); return a; }
-  function byRoleThenName(a, b) { return ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name); }
-
-  function personCard(m, showRole) {
-    var c = el('div', 'person');
-    c.appendChild(avatar(m));
-    c.appendChild(el('p', 'pname', m.name));
-    if (showRole) c.appendChild(el('p', '', 'Former ' + m.role));
-    if (m.topic) c.appendChild(el('p', '', m.topic));
-    if (m.email) { var p = el('p'); var a = el('a', '', m.email); a.href = 'mailto:' + m.email; p.appendChild(a); c.appendChild(p); }
-    return c;
-  }
-  function renderPublic() {
-    var pi = members.filter(function (m) { return m.role === 'Professor' && m.status === 'Current'; })[0];
-    if (pi) {
-      document.getElementById('pi-name').textContent = pi.name;
-      var e = document.getElementById('pi-email'); e.textContent = pi.email; e.href = 'mailto:' + pi.email;
-      fillAvatar(document.getElementById('pi-photo'), pi);
-    }
-    var host = document.getElementById('member-groups'); host.textContent = '';
-    var groups = [];
-    ROLES.slice(1).forEach(function (r) {
-      var list = members.filter(function (m) { return m.role === r && m.status === 'Current'; });
-      if (list.length) groups.push([HEADINGS[r], list, false]);
-    });
-    var alumni = members.filter(function (m) { return m.status === 'Alumni'; }).sort(byRoleThenName);
-    if (alumni.length) groups.push(['Alumni', alumni, true]);
-    if (!groups.length) groups.push(['Current members', [], false]);
-    groups.forEach(function (g, i) {
-      var sec = el('section', 'sec' + (i % 2 === 0 ? ' gray' : ''));
-      var w = el('div', 'wrap');
-      w.appendChild(el('span', 'label', g[0]));
-      if (g[1].length) {
-        var grid = el('div', 'people');
-        g[1].sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (m) { grid.appendChild(personCard(m, g[2])); });
-        w.appendChild(grid);
-      } else w.appendChild(el('p', 'muted', 'Members will be listed here.'));
-      sec.appendChild(w); host.appendChild(sec);
-    });
-  }
-
-  var rows = document.getElementById('admin-rows');
-  var form = document.getElementById('member-form');
-  var f = { name: document.getElementById('m-name'), role: document.getElementById('m-role'), status: document.getElementById('m-status'), topic: document.getElementById('m-topic'), email: document.getElementById('m-email'), file: document.getElementById('m-photo') };
-  var preview = document.getElementById('m-preview'), err = document.getElementById('m-err');
-  var title = document.getElementById('form-title'), save = document.getElementById('m-save'), cancel = document.getElementById('m-cancel');
-  var editing = null, photo = '', confirming = null;
-  ROLES.forEach(function (r) { f.role.appendChild(el('option', '', r)); });
-
-  function showPreview() { fillAvatar(preview, { name: f.name.value || '?', photo: photo }); }
-  function resetForm() {
-    editing = null; photo = ''; form.reset(); f.role.value = 'Ph.D. Student'; err.hidden = true;
-    title.textContent = 'Add member'; save.textContent = 'Add member'; cancel.hidden = true; showPreview();
-  }
-  function startEdit(m) {
-    editing = m.id; photo = m.photo || ''; f.name.value = m.name; f.role.value = m.role; f.status.value = m.status; f.topic.value = m.topic || ''; f.email.value = m.email || ''; f.file.value = '';
-    err.hidden = true; title.textContent = 'Edit member'; save.textContent = 'Save changes'; cancel.hidden = false; showPreview(); f.name.focus();
-  }
-  function renderAdmin() {
-    rows.textContent = '';
-    members.slice().sort(function (a, b) { return (a.status === 'Alumni') - (b.status === 'Alumni') || byRoleThenName(a, b); }).forEach(function (m) {
-      var tr = el('tr');
-      var t0 = el('td'); t0.appendChild(avatar(m)); tr.appendChild(t0);
-      tr.appendChild(el('td', '', m.name)); tr.appendChild(el('td', '', m.role)); tr.appendChild(el('td', '', m.status));
-      var acts = el('td', 'acts');
-      var eb = el('button', 'b ghost sm', 'Edit'); eb.type = 'button'; eb.addEventListener('click', function () { startEdit(m); });
-      acts.appendChild(eb); acts.appendChild(document.createTextNode(' '));
-      var db = el('button', 'b sm ' + (confirming === m.id ? 'danger' : 'ghost'), confirming === m.id ? 'Confirm delete' : 'Delete'); db.type = 'button';
-      db.addEventListener('click', function () {
-        if (confirming !== m.id) { confirming = m.id; renderAdmin(); return; }
-        members = members.filter(function (x) { return x.id !== m.id; }); confirming = null;
-        if (editing === m.id) resetForm();
-        persist(); renderAll();
-      });
-      acts.appendChild(db); tr.appendChild(acts); rows.appendChild(tr);
-    });
-  }
-  function renderAll() { renderPublic(); renderAdmin(); }
-
-  f.name.addEventListener('input', showPreview);
-  f.file.addEventListener('change', function () {
-    var file = f.file.files && f.file.files[0]; if (!file) return;
-    var reader = new FileReader();
-    reader.onload = function () {
-      var img = new Image();
-      img.onload = function () {
-        var s = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 400;
-        c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 400, 400);
-        photo = c.toDataURL('image/jpeg', 0.85); showPreview();
-      };
-      img.onerror = function () { err.textContent = 'This file could not be read as an image. Choose a JPG or PNG file.'; err.hidden = false; };
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-  document.getElementById('m-photo-clear').addEventListener('click', function () { photo = ''; f.file.value = ''; showPreview(); });
-  cancel.addEventListener('click', resetForm);
-  form.addEventListener('submit', function (ev) {
-    ev.preventDefault();
-    var name = f.name.value.trim();
-    if (!name) { err.textContent = 'Enter a name.'; err.hidden = false; f.name.focus(); return; }
-    var data = { name: name, role: f.role.value, status: f.status.value, topic: f.topic.value.trim(), email: f.email.value.trim(), photo: photo };
-    if (editing) members.forEach(function (m) { if (m.id === editing) Object.keys(data).forEach(function (k) { m[k] = data[k]; }); });
-    else { data.id = 'm' + Date.now(); members.push(data); }
-    persist(); resetForm(); renderAll();
-  });
-
-  resetForm(); renderAll();
-})();
-
-/* accounts, supply requests, calendar */
-(function () {
-  var KEY = 'lab-app-v1';
   var CATS = ['Lab environment', 'Reagents', 'Consumables', 'Equipment', 'Computing', 'Other'];
-  var S = {
-    accounts: [{ id: 'a1', name: 'Sae Hyun Lee', email: 'saehyun.lee@kangwon.ac.kr', role: 'admin', status: 'approved' }],
-    supplies: [{ id: 'r1', cat: 'Lab environment', item: '철제 조립식평상 베란다 테라스 이동식 야외테이블 (블랙 원목 침대)', spec: '1800x2000', price: 169000, qty: 1, link: 'https://www.coupang.com/vp/products/9062222725', vendor: 'Coupang', ordered: false, received: false, by: 'a1', date: '2026-11-30' }],
-    events: [],
-    session: null
-  };
-  try { var saved = JSON.parse(localStorage.getItem(KEY)); if (saved && Array.isArray(saved.accounts) && saved.accounts.length) S = saved; } catch (e) {}
-  function persist() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var S = { uid: null, email: '', accounts: [], supplies: [], events: [], members: [] };
 
+  /* helpers */
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function btn(text, cls, fn) { var b = el('button', 'b sm ' + (cls || 'ghost'), text); b.type = 'button'; b.addEventListener('click', fn); return b; }
-  function acct(id) { return S.accounts.filter(function (a) { return a.id === id; })[0] || null; }
-  function me() { var a = acct(S.session); return a && a.status === 'approved' ? a : null; }
-  function isAdmin() { var u = me(); return !!u && u.role === 'admin'; }
-  function nameOf(id) { var a = acct(id); return a ? a.name : 'Removed account'; }
+  function cell(tr, text, cls) { var td = el('td', cls || '', text); tr.appendChild(td); return td; }
+  function emptyRow(tbody, cols, text) { var tr = el('tr'); var td = el('td', 'muted', text); td.colSpan = cols; tr.appendChild(td); tbody.appendChild(tr); }
+  function fail(node, msg) { node.textContent = msg; node.hidden = false; }
   function won(n) { return '₩' + Number(n || 0).toLocaleString('en-US'); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function ymd(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
-  function todayStr() { var t = new Date(); return ymd(t.getFullYear(), t.getMonth(), t.getDate()); }
-  function fail(node, msg) { node.textContent = msg; node.hidden = false; }
-  function cell(tr, text, cls) { var td = el('td', cls || '', text); tr.appendChild(td); return td; }
-  function emptyRow(tbody, cols, text) { var tr = el('tr'); var td = el('td', 'muted', text); td.colSpan = cols; tr.appendChild(td); tbody.appendChild(tr); }
+  function localDate(iso) { var t = new Date(iso); return ymd(t.getFullYear(), t.getMonth(), t.getDate()); }
+  function todayStr() { return localDate(Date.now()); }
+  function initials(name) { return name.replace(/,.*$/, '').split(/\s+/).filter(Boolean).map(function (w) { return w[0]; }).slice(0, 2).join('').toUpperCase(); }
+  var toastTimer = null;
+  function toast(msg) { var t = $('app-msg'); t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 7000); }
+  function onSubmit(id, handler) {
+    $(id).addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var b = ev.target.querySelector('button[type="submit"]'); b.disabled = true;
+      try { await handler(ev.target); } catch (e) { toast('Something went wrong. ' + (e && e.message ? e.message : '')); }
+      b.disabled = false;
+    });
+  }
+
+  function acct(id) { return S.accounts.filter(function (a) { return a.id === id; })[0] || null; }
+  function me() { var a = acct(S.uid); return a && a.status === 'approved' ? a : null; }
+  function isAdmin() { var u = me(); return !!u && u.role === 'admin'; }
+  function nameOf(id) { var a = acct(id); return a ? a.name : 'Unknown'; }
 
   window.labGuard = function (name) {
     if ((name === 'supplies' || name === 'calendar') && !me()) return 'login';
@@ -688,56 +578,181 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     return name;
   };
 
+  /* data */
+  async function loadMembers() {
+    var r = await sb.from('members').select('*').order('id');
+    if (r.error) { toast('Member list could not be loaded. ' + r.error.message); return; }
+    S.members = r.data.map(function (m) { return { id: m.id, name: m.name, role: m.position, status: m.status, topic: m.topic || '', email: m.email || '', photo: m.photo || '' }; });
+  }
+  async function loadPrivate() {
+    S.accounts = []; S.supplies = []; S.events = [];
+    if (!S.uid) return;
+    var p = await sb.from('profiles').select('*').order('name');
+    if (p.error) { toast('Account data could not be loaded. ' + p.error.message); return; }
+    S.accounts = p.data;
+    if (!me()) return;
+    var r = await Promise.all([
+      sb.from('supplies').select('*').order('created_at', { ascending: false }),
+      sb.from('events').select('*').order('start_date')
+    ]);
+    if (r[0].error || r[1].error) { toast('Data could not be loaded. ' + (r[0].error || r[1].error).message); return; }
+    S.supplies = r[0].data.map(function (x) { return { id: x.id, cat: x.category, item: x.item, spec: x.spec || '', price: Number(x.unit_price), qty: x.quantity, link: x.link, vendor: x.vendor, ordered: x.ordered, received: x.received, by: x.requester, date: localDate(x.created_at) }; });
+    S.events = r[1].data.map(function (x) { return { id: x.id, type: x.type, title: x.title || '', start: x.start_date, end: x.end_date, by: x.member, status: x.status }; });
+  }
+  async function refresh() { await loadPrivate(); renderAll(); }
+  async function act(query) { var r = await query; if (r.error) toast('The change was not saved. ' + r.error.message); await refresh(); }
+  async function actMembers(query) { var r = await query; if (r.error) toast('The change was not saved. ' + r.error.message); await loadMembers(); renderAll(); return !r.error; }
+
   /* top bar */
   function renderAuth() {
     var box = $('auth-area'); box.textContent = '';
     function sep() { var s = el('span', 'sep'); s.setAttribute('aria-hidden', 'true'); box.appendChild(s); }
     function link(text, href) { var a = el('a', '', text); a.href = href; box.appendChild(a); }
-    var u = me();
-    if (!u) { link('Sign up', '#signup'); sep(); link('Log in', '#login'); }
+    var u = me(), info = $('l-info'); info.hidden = true;
+    if (!S.uid) { link('Sign up', '#signup'); sep(); link('Log in', '#login'); }
     else {
-      box.appendChild(el('span', '', u.name));
-      if (u.role === 'admin') { sep(); link('Admin', '#admin'); }
+      var p = acct(S.uid);
+      box.appendChild(el('span', '', u ? u.name : (p ? p.name : S.email) + (p && p.status === 'rejected' ? ' (declined)' : ' (waiting for approval)')));
+      if (u && u.role === 'admin') { sep(); link('Admin', '#admin'); }
       sep();
       var out = el('button', '', 'Log out'); out.type = 'button';
-      out.addEventListener('click', function () { S.session = null; persist(); location.hash = '#home'; renderAll(); });
+      out.addEventListener('click', async function () { await sb.auth.signOut(); S.uid = null; S.email = ''; S.accounts = []; S.supplies = []; S.events = []; location.hash = '#home'; renderAll(); });
       box.appendChild(out);
+      if (!u) fail(info, p && p.status === 'rejected' ? 'This sign-up request was declined. Contact the administrator.' : 'You are signed in as ' + S.email + '. The account is waiting for approval by the administrator.');
     }
     document.querySelectorAll('.member-only').forEach(function (a) { a.hidden = !u; });
   }
 
   /* log in and sign up */
-  $('login-form').addEventListener('submit', function (ev) {
-    ev.preventDefault();
+  onSubmit('login-form', async function () {
     var err = $('l-err'); err.hidden = true;
-    var email = $('l-email').value.trim().toLowerCase();
-    var a = S.accounts.filter(function (x) { return x.email.toLowerCase() === email; })[0];
-    if (!email) return fail(err, 'Enter your email.');
-    if (!a) return fail(err, 'No account uses this email. Send a sign-up request first.');
-    if (a.status === 'pending') return fail(err, 'This account is waiting for approval by the administrator.');
-    if (a.status === 'rejected') return fail(err, 'This sign-up request was declined. Contact the administrator.');
-    S.session = a.id; persist(); $('l-email').value = '';
-    var target = (location.hash || '').slice(1);
-    if (['supplies', 'calendar', 'admin'].indexOf(target) < 0 || (target === 'admin' && a.role !== 'admin')) location.hash = '#supplies';
+    var email = $('l-email').value.trim(), pass = $('l-pass').value;
+    if (!email || !pass) return fail(err, 'Enter your email and password.');
+    var r = await sb.auth.signInWithPassword({ email: email, password: pass });
+    if (r.error) return fail(err, /invalid login/i.test(r.error.message) ? 'The email or password is not correct.' : r.error.message);
+    S.uid = r.data.user.id; S.email = r.data.user.email; $('l-pass').value = '';
+    await loadPrivate();
+    var u = me(), target = (location.hash || '').slice(1);
+    if (u && (['supplies', 'calendar', 'admin'].indexOf(target) < 0 || (target === 'admin' && u.role !== 'admin'))) location.hash = '#supplies';
     renderAll();
   });
-  $('signup-form').addEventListener('submit', function (ev) {
-    ev.preventDefault();
+  onSubmit('signup-form', async function (form) {
     var err = $('u-err'), ok = $('u-ok'); err.hidden = true; ok.hidden = true;
-    var name = $('u-name').value.trim(), email = $('u-email').value.trim();
+    var name = $('u-name').value.trim(), email = $('u-email').value.trim(), pass = $('u-pass').value;
     if (!name) return fail(err, 'Enter your name.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail(err, 'Enter a valid email address.');
-    if (S.accounts.some(function (x) { return x.email.toLowerCase() === email.toLowerCase(); })) return fail(err, 'An account or request with this email already exists.');
-    S.accounts.push({ id: 'a' + Date.now(), name: name, email: email, role: 'member', status: 'pending' });
-    persist(); ev.target.reset(); fail(ok, 'Request sent. You can log in after the administrator approves it.'); renderAll();
+    if (pass.length < 8) return fail(err, 'Choose a password of 8 characters or more.');
+    var r = await sb.auth.signUp({ email: email, password: pass, options: { data: { name: name } } });
+    if (r.error) return fail(err, /already registered/i.test(r.error.message) ? 'An account with this email already exists. Log in instead.' : r.error.message);
+    form.reset();
+    if (r.data.session) {
+      S.uid = r.data.user.id; S.email = r.data.user.email; await loadPrivate();
+      fail(ok, 'Request sent. You can use the member pages after the administrator approves the account.');
+    } else fail(ok, 'Check your inbox and confirm the email address. After that the administrator approves the account.');
+    renderAll();
+  });
+
+  /* public members page */
+  function fillAvatar(box, m) {
+    box.textContent = '';
+    if (m && m.photo) { var img = document.createElement('img'); img.src = m.photo; img.alt = 'Photo of ' + m.name; box.appendChild(img); }
+    else if (m) box.textContent = initials(m.name);
+  }
+  function avatar(m) { var a = el('div', 'avatar'); fillAvatar(a, m); return a; }
+  function byRoleThenName(a, b) { return ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name); }
+  function personCard(m, former) {
+    var c = el('div', 'person');
+    c.appendChild(avatar(m)); c.appendChild(el('p', 'pname', m.name));
+    if (former) c.appendChild(el('p', '', 'Former ' + m.role));
+    if (m.topic) c.appendChild(el('p', '', m.topic));
+    if (m.email) { var p = el('p'); var a = el('a', '', m.email); a.href = 'mailto:' + m.email; p.appendChild(a); c.appendChild(p); }
+    return c;
+  }
+  function renderMembers() {
+    var pi = S.members.filter(function (m) { return m.role === 'Professor' && m.status === 'Current'; })[0];
+    if (pi) {
+      $('pi-name').textContent = pi.name;
+      var e = $('pi-email'); e.textContent = pi.email; e.href = 'mailto:' + pi.email;
+      fillAvatar($('pi-photo'), pi);
+    }
+    var host = $('member-groups'); host.textContent = '';
+    var groups = [];
+    ROLES.slice(1).forEach(function (r) {
+      var list = S.members.filter(function (m) { return m.role === r && m.status === 'Current'; });
+      if (list.length) groups.push([HEADINGS[r], list, false]);
+    });
+    var alumni = S.members.filter(function (m) { return m.status === 'Alumni'; }).sort(byRoleThenName);
+    if (alumni.length) groups.push(['Alumni', alumni, true]);
+    groups.forEach(function (g, i) {
+      var sec = el('section', 'sec' + (i % 2 === 0 ? ' gray' : '')), w = el('div', 'wrap'), grid = el('div', 'people');
+      w.appendChild(el('span', 'label', g[0]));
+      g[1].slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (m) { grid.appendChild(personCard(m, g[2])); });
+      w.appendChild(grid); sec.appendChild(w); host.appendChild(sec);
+    });
+  }
+
+  /* admin: member profiles */
+  var f = { name: $('m-name'), role: $('m-role'), status: $('m-status'), topic: $('m-topic'), email: $('m-email'), file: $('m-photo') };
+  var editing = null, photo = '', mConfirm = null;
+  ROLES.forEach(function (r) { f.role.appendChild(el('option', '', r)); });
+  function showPreview() { fillAvatar($('m-preview'), { name: f.name.value || '?', photo: photo }); }
+  function resetMemberForm() {
+    editing = null; photo = ''; $('member-form').reset(); f.role.value = 'Ph.D. Student'; $('m-err').hidden = true;
+    $('form-title').textContent = 'Add member'; $('m-save').textContent = 'Add member'; $('m-cancel').hidden = true; showPreview();
+  }
+  function startEdit(m) {
+    editing = m.id; photo = m.photo || ''; f.name.value = m.name; f.role.value = m.role; f.status.value = m.status; f.topic.value = m.topic; f.email.value = m.email; f.file.value = '';
+    $('m-err').hidden = true; $('form-title').textContent = 'Edit member'; $('m-save').textContent = 'Save changes'; $('m-cancel').hidden = false; showPreview(); f.name.focus();
+  }
+  function renderMemberAdmin() {
+    var rows = $('admin-rows'); rows.textContent = '';
+    if (!isAdmin()) return;
+    S.members.slice().sort(function (a, b) { return (a.status === 'Alumni') - (b.status === 'Alumni') || byRoleThenName(a, b); }).forEach(function (m) {
+      var tr = el('tr');
+      cell(tr, '').appendChild(avatar(m)); cell(tr, m.name); cell(tr, m.role); cell(tr, m.status);
+      var acts = cell(tr, '', 'acts');
+      acts.appendChild(btn('Edit', 'ghost', function () { startEdit(m); }));
+      acts.appendChild(document.createTextNode(' '));
+      acts.appendChild(btn(mConfirm === m.id ? 'Confirm delete' : 'Delete', mConfirm === m.id ? 'danger' : 'ghost', async function () {
+        if (mConfirm !== m.id) { mConfirm = m.id; renderMemberAdmin(); return; }
+        mConfirm = null; if (editing === m.id) resetMemberForm();
+        await actMembers(sb.from('members').delete().eq('id', m.id));
+      }));
+      rows.appendChild(tr);
+    });
+    if (!S.members.length) emptyRow(rows, 5, 'No member profiles yet.');
+  }
+  f.name.addEventListener('input', showPreview);
+  f.file.addEventListener('change', function () {
+    var file = f.file.files && f.file.files[0]; if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var s = Math.min(img.width, img.height), c = document.createElement('canvas'); c.width = c.height = 320;
+        c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 320, 320);
+        photo = c.toDataURL('image/jpeg', 0.82); showPreview();
+      };
+      img.onerror = function () { fail($('m-err'), 'This file could not be read as an image. Choose a JPG or PNG file.'); };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+  $('m-photo-clear').addEventListener('click', function () { photo = ''; f.file.value = ''; showPreview(); });
+  $('m-cancel').addEventListener('click', resetMemberForm);
+  onSubmit('member-form', async function () {
+    var name = f.name.value.trim();
+    if (!name) { fail($('m-err'), 'Enter a name.'); f.name.focus(); return; }
+    var data = { name: name, position: f.role.value, status: f.status.value, topic: f.topic.value.trim(), email: f.email.value.trim(), photo: photo };
+    var saved = await actMembers(editing ? sb.from('members').update(data).eq('id', editing) : sb.from('members').insert(data));
+    if (saved) resetMemberForm();
   });
 
   /* supply requests */
   CATS.forEach(function (c) { $('s-cat').appendChild(el('option', '', c)); });
   function amount() { return Math.max(0, Number($('s-price').value) || 0) * Math.max(0, Number($('s-qty').value) || 0); }
   ['s-price', 's-qty'].forEach(function (id) { $(id).addEventListener('input', function () { $('s-amount').textContent = won(amount()); }); });
-  $('supply-form').addEventListener('submit', function (ev) {
-    ev.preventDefault();
+  onSubmit('supply-form', async function (form) {
     var err = $('s-err'); err.hidden = true;
     var item = $('s-item').value.trim(), vendor = $('s-vendor').value.trim(), link = $('s-link').value.trim();
     var price = Number($('s-price').value), qty = Number($('s-qty').value);
@@ -748,28 +763,28 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     var valid = false;
     try { var u = new URL(link); valid = u.protocol === 'http:' || u.protocol === 'https:'; } catch (e) {}
     if (!valid) return fail(err, 'A product link is required. Paste the full address starting with https://');
-    S.supplies.push({ id: 'r' + Date.now(), cat: $('s-cat').value, item: item, spec: $('s-spec').value.trim(), price: price, qty: qty, link: link, vendor: vendor, ordered: false, received: false, by: me().id, date: todayStr() });
-    persist(); ev.target.reset(); $('s-amount').textContent = won(0); renderSupplies();
+    var r = await sb.from('supplies').insert({ category: $('s-cat').value, item: item, spec: $('s-spec').value.trim(), unit_price: price, quantity: qty, link: link, vendor: vendor });
+    if (r.error) return fail(err, 'The request was not saved. ' + r.error.message);
+    form.reset(); $('s-amount').textContent = won(0); await refresh();
   });
   function flag(r, key, label) {
     if (!isAdmin()) return el('span', 'tag' + (r[key] ? ' on' : ''), r[key] ? 'Yes' : 'No');
     var c = document.createElement('input'); c.type = 'checkbox'; c.id = key + '-' + r.id; c.checked = !!r[key];
     c.setAttribute('aria-label', label + ', ' + r.item);
-    c.addEventListener('change', function () { r[key] = c.checked; persist(); renderSupplies(); });
+    c.addEventListener('change', function () { var patch = {}; patch[key] = c.checked; act(sb.from('supplies').update(patch).eq('id', r.id)); });
     return c;
   }
   var sConfirm = null;
   function renderSupplies() {
     var rows = $('s-rows'); rows.textContent = '';
     var u = me(); if (!u) return;
-    var list = S.supplies.slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     var total = 0, open = 0;
-    list.forEach(function (r) {
+    S.supplies.forEach(function (r) {
       total += r.price * r.qty; if (!r.ordered) open++;
       var tr = el('tr');
       cell(tr, r.cat); cell(tr, r.item, 'item'); cell(tr, r.spec);
       cell(tr, won(r.price), 'num'); cell(tr, String(r.qty), 'num'); cell(tr, won(r.price * r.qty), 'num');
-      var l = cell(tr, ''); var a = el('a', '', 'Open'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; l.appendChild(a);
+      var a = el('a', '', 'Open'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; cell(tr, '').appendChild(a);
       cell(tr, r.vendor);
       cell(tr, '').appendChild(flag(r, 'ordered', 'Ordered'));
       cell(tr, '').appendChild(flag(r, 'received', 'Received'));
@@ -778,13 +793,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       if (u.role === 'admin' || (r.by === u.id && !r.ordered)) {
         acts.appendChild(btn(sConfirm === r.id ? 'Confirm delete' : 'Delete', sConfirm === r.id ? 'danger' : 'ghost', function () {
           if (sConfirm !== r.id) { sConfirm = r.id; renderSupplies(); return; }
-          S.supplies = S.supplies.filter(function (x) { return x.id !== r.id; }); sConfirm = null; persist(); renderSupplies();
+          sConfirm = null; act(sb.from('supplies').delete().eq('id', r.id));
         }));
       }
       rows.appendChild(tr);
     });
-    if (!list.length) emptyRow(rows, 13, 'No requests yet.');
-    $('s-summary').textContent = list.length + (list.length === 1 ? ' request, ' : ' requests, ') + open + ' not ordered, total ' + won(total);
+    if (!S.supplies.length) emptyRow(rows, 13, 'No requests yet.');
+    $('s-summary').textContent = S.supplies.length + (S.supplies.length === 1 ? ' request, ' : ' requests, ') + open + ' not ordered, total ' + won(total);
   }
   $('s-copy').addEventListener('click', function () {
     var head = ['Category', 'Item', 'Specification', 'Unit price', 'Quantity', 'Amount', 'Link', 'Vendor', 'Ordered', 'Received', 'Requester', 'Date'];
@@ -797,7 +812,6 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   });
 
   /* calendar */
-  var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var now = new Date(), vy = now.getFullYear(), vm = now.getMonth(), filter = 'all', eConfirm = null;
   function move(d) { vm += d; if (vm < 0) { vm = 11; vy--; } if (vm > 11) { vm = 0; vy++; } renderCalendar(); }
   $('c-prev').addEventListener('click', function () { move(-1); });
@@ -811,7 +825,6 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     return el('span', 'tag wait', 'Waiting');
   }
   function range(e) { return e.start === e.end ? e.start : e.start + ' to ' + e.end; }
-  function decide(e, status) { e.status = status; persist(); renderAll(); }
   function renderCalendar() {
     var u = me(); if (!u) return;
     var sel = $('c-filter'); sel.textContent = '';
@@ -839,7 +852,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       grid.appendChild(box);
     }
     var from = ymd(vy, vm, 1), to = ymd(vy, vm, days), rows = $('c-rows'); rows.textContent = '';
-    var list = shown.filter(function (e) { return e.end >= from && e.start <= to; }).sort(function (a, b) { return a.start < b.start ? -1 : a.start > b.start ? 1 : 0; });
+    var list = shown.filter(function (e) { return e.end >= from && e.start <= to; });
     list.forEach(function (e) {
       var tr = el('tr');
       cell(tr, nameOf(e.by)); cell(tr, e.type === 'leave' ? 'Leave' : 'Schedule'); cell(tr, e.title); cell(tr, range(e), 'num');
@@ -848,29 +861,28 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       if (u.role === 'admin' || e.by === u.id) {
         acts.appendChild(btn(eConfirm === e.id ? 'Confirm delete' : 'Delete', eConfirm === e.id ? 'danger' : 'ghost', function () {
           if (eConfirm !== e.id) { eConfirm = e.id; renderCalendar(); return; }
-          S.events = S.events.filter(function (x) { return x.id !== e.id; }); eConfirm = null; persist(); renderAll();
+          eConfirm = null; act(sb.from('events').delete().eq('id', e.id));
         }));
       }
       rows.appendChild(tr);
     });
     if (!list.length) emptyRow(rows, 6, 'Nothing scheduled this month.');
   }
-  $('event-form').addEventListener('submit', function (ev) {
-    ev.preventDefault();
+  onSubmit('event-form', async function (form) {
     var err = $('e-err'); err.hidden = true;
     var type = $('e-type').value, title = $('e-title').value.trim(), start = $('e-start').value, end = $('e-end').value || start;
     if (type === 'schedule' && !title) return fail(err, 'Enter a title for the schedule.');
     if (!start) return fail(err, 'Choose a start date.');
     if (end < start) return fail(err, 'The end date is before the start date.');
-    S.events.push({ id: 'e' + Date.now(), type: type, title: title, start: start, end: end, by: me().id, status: type === 'leave' ? 'pending' : 'none' });
-    persist(); ev.target.reset();
-    vy = Number(start.slice(0, 4)); vm = Number(start.slice(5, 7)) - 1;
-    renderAll();
+    var r = await sb.from('events').insert({ type: type, title: title, start_date: start, end_date: end, status: type === 'leave' ? 'pending' : 'none' });
+    if (r.error) return fail(err, 'The entry was not saved. ' + r.error.message);
+    form.reset(); vy = Number(start.slice(0, 4)); vm = Number(start.slice(5, 7)) - 1;
+    await refresh();
   });
 
   /* admin: accounts and leave requests */
   function renderAdmin() {
-    var rows = $('acct-rows'); rows.textContent = '';
+    var rows = $('acct-rows'), lr = $('leave-rows'); rows.textContent = ''; lr.textContent = '';
     if (!isAdmin()) return;
     var order = { pending: 0, approved: 1, rejected: 2 };
     S.accounts.slice().sort(function (a, b) { return order[a.status] - order[b.status] || a.name.localeCompare(b.name); }).forEach(function (a) {
@@ -878,32 +890,49 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       cell(tr, a.name); cell(tr, a.email); cell(tr, a.role === 'admin' ? 'Administrator' : 'Member');
       cell(tr, '').appendChild(el('span', 'tag' + (a.status === 'approved' ? ' on' : a.status === 'pending' ? ' wait' : ''), a.status === 'approved' ? 'Approved' : a.status === 'pending' ? 'Waiting' : 'Declined'));
       var acts = cell(tr, '', 'acts');
-      function set(k, v) { return function () { a[k] = v; persist(); renderAll(); }; }
-      if (a.status !== 'approved') acts.appendChild(btn('Approve', '', set('status', 'approved')));
-      if (a.status === 'pending') { acts.appendChild(document.createTextNode(' ')); acts.appendChild(btn('Decline', 'ghost', set('status', 'rejected'))); }
-      if (a.status === 'approved' && a.id !== S.session) {
-        acts.appendChild(btn(a.role === 'admin' ? 'Make member' : 'Make administrator', 'ghost', set('role', a.role === 'admin' ? 'member' : 'admin')));
+      function set(patch) { return function () { act(sb.from('profiles').update(patch).eq('id', a.id)); }; }
+      if (a.status !== 'approved') acts.appendChild(btn('Approve', '', set({ status: 'approved' })));
+      if (a.status === 'pending') { acts.appendChild(document.createTextNode(' ')); acts.appendChild(btn('Decline', 'ghost', set({ status: 'rejected' }))); }
+      if (a.status === 'approved' && a.id !== S.uid) {
+        acts.appendChild(btn(a.role === 'admin' ? 'Make member' : 'Make administrator', 'ghost', set({ role: a.role === 'admin' ? 'member' : 'admin' })));
         acts.appendChild(document.createTextNode(' '));
-        acts.appendChild(btn('Block', 'ghost', set('status', 'rejected')));
+        acts.appendChild(btn('Block', 'ghost', set({ status: 'rejected' })));
       }
       rows.appendChild(tr);
     });
-    var lr = $('leave-rows'); lr.textContent = '';
     var leaves = S.events.filter(function (e) { return e.type === 'leave'; }).sort(function (a, b) { return (a.status !== 'pending') - (b.status !== 'pending') || (a.start < b.start ? 1 : -1); });
     leaves.forEach(function (e) {
       var tr = el('tr');
       cell(tr, nameOf(e.by)); cell(tr, e.title); cell(tr, range(e), 'num'); cell(tr, '').appendChild(statusTag(e));
       var acts = cell(tr, '', 'acts');
-      if (e.status !== 'approved') acts.appendChild(btn('Approve', '', function () { decide(e, 'approved'); }));
+      function decide(status) { return function () { act(sb.from('events').update({ status: status }).eq('id', e.id)); }; }
+      if (e.status !== 'approved') acts.appendChild(btn('Approve', '', decide('approved')));
       acts.appendChild(document.createTextNode(' '));
-      if (e.status !== 'rejected') acts.appendChild(btn('Decline', 'ghost', function () { decide(e, 'rejected'); }));
+      if (e.status !== 'rejected') acts.appendChild(btn('Decline', 'ghost', decide('rejected')));
       lr.appendChild(tr);
     });
     if (!leaves.length) emptyRow(lr, 5, 'No leave requests.');
   }
 
-  function renderAll() { renderAuth(); renderSupplies(); renderCalendar(); renderAdmin(); if (window.labShow) window.labShow(); }
-  renderAll();
+  function renderAll() { renderAuth(); renderMembers(); renderMemberAdmin(); renderSupplies(); renderCalendar(); renderAdmin(); if (window.labShow) window.labShow(); }
+
+  window.addEventListener('hashchange', function () {
+    var n = (location.hash || '').slice(1);
+    if (!sb) return;
+    if (S.uid && ['supplies', 'calendar', 'admin'].indexOf(n) >= 0) refresh();
+    if (n === 'members') loadMembers().then(renderAll);
+  });
+
+  resetMemberForm(); renderAll();
+  (async function () {
+    if (!sb) { toast('The database library could not be loaded. Check the network connection and reload the page.'); return; }
+    try {
+      var s = await sb.auth.getSession();
+      if (s.data && s.data.session) { S.uid = s.data.session.user.id; S.email = s.data.session.user.email; }
+      await Promise.all([loadMembers(), loadPrivate()]);
+    } catch (e) { toast('The database could not be reached. ' + (e && e.message ? e.message : '')); }
+    renderAll();
+  })();
 })();
 </script>
 </body>

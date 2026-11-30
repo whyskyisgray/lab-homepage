@@ -1,0 +1,153 @@
+-- Plant Bioinformatics Lab homepage: database schema
+-- Run this whole file once in the Supabase SQL Editor. It is safe to run again.
+
+-- 1. Accounts -----------------------------------------------------------------
+create table if not exists public.profiles (
+  id uuid primary key references auth.users (id) on delete cascade,
+  name text not null,
+  email text not null,
+  role text not null default 'member' check (role in ('member', 'admin')),
+  status text not null default 'pending' check (status in ('pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now()
+);
+
+-- Every new sign-up gets a profile that waits for approval.
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  insert into public.profiles (id, name, email)
+  values (new.id, coalesce(nullif(new.raw_user_meta_data ->> 'name', ''), split_part(new.email, '@', 1)), new.email);
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function public.handle_new_user();
+
+create or replace function public.is_approved()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and status = 'approved');
+$$;
+
+create or replace function public.is_admin()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and status = 'approved' and role = 'admin');
+$$;
+
+-- 2. Supply requests ----------------------------------------------------------
+create table if not exists public.supplies (
+  id bigint generated always as identity primary key,
+  category text not null,
+  item text not null,
+  spec text not null default '',
+  unit_price numeric not null check (unit_price >= 0),
+  quantity integer not null check (quantity > 0),
+  link text not null check (link ~* '^https?://'),
+  vendor text not null,
+  ordered boolean not null default false,
+  received boolean not null default false,
+  requester uuid not null default auth.uid() references public.profiles (id),
+  created_at timestamptz not null default now()
+);
+
+-- 3. Calendar: leave requests and member schedules ----------------------------
+create table if not exists public.events (
+  id bigint generated always as identity primary key,
+  type text not null check (type in ('leave', 'schedule')),
+  title text not null default '',
+  start_date date not null,
+  end_date date not null,
+  member uuid not null default auth.uid() references public.profiles (id),
+  status text not null default 'none' check (status in ('none', 'pending', 'approved', 'rejected')),
+  created_at timestamptz not null default now(),
+  check (end_date >= start_date)
+);
+
+-- 4. Member profiles shown on the public Members page ---------------------------
+create table if not exists public.members (
+  id bigint generated always as identity primary key,
+  name text not null,
+  position text not null,
+  status text not null default 'Current' check (status in ('Current', 'Alumni')),
+  topic text not null default '',
+  email text not null default '',
+  photo text not null default '',
+  created_at timestamptz not null default now()
+);
+
+insert into public.members (name, position, status, email)
+select 'Sae Hyun Lee, Ph.D.', 'Professor', 'Current', 'saehyun.lee@kangwon.ac.kr'
+where not exists (select 1 from public.members);
+
+-- 5. Access rules ---------------------------------------------------------------
+alter table public.profiles enable row level security;
+alter table public.supplies enable row level security;
+alter table public.events enable row level security;
+alter table public.members enable row level security;
+
+grant usage on schema public to anon, authenticated;
+grant select on public.members to anon, authenticated;
+grant insert, update, delete on public.members to authenticated;
+grant select, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.supplies to authenticated;
+grant select, insert, update, delete on public.events to authenticated;
+
+-- profiles: you see your own row; approved members see everyone; only admins change or remove accounts
+drop policy if exists profiles_select on public.profiles;
+create policy profiles_select on public.profiles for select to authenticated
+  using (id = auth.uid() or public.is_approved());
+drop policy if exists profiles_update on public.profiles;
+create policy profiles_update on public.profiles for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists profiles_delete on public.profiles;
+create policy profiles_delete on public.profiles for delete to authenticated
+  using (public.is_admin());
+
+-- supplies: approved members read and add; admins mark ordered and received;
+-- a requester may delete an own request that is not ordered yet
+drop policy if exists supplies_select on public.supplies;
+create policy supplies_select on public.supplies for select to authenticated
+  using (public.is_approved());
+drop policy if exists supplies_insert on public.supplies;
+create policy supplies_insert on public.supplies for insert to authenticated
+  with check (public.is_approved() and requester = auth.uid() and not ordered and not received);
+drop policy if exists supplies_update on public.supplies;
+create policy supplies_update on public.supplies for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists supplies_delete on public.supplies;
+create policy supplies_delete on public.supplies for delete to authenticated
+  using (public.is_admin() or (requester = auth.uid() and not ordered));
+
+-- events: approved members read and add their own; a leave request starts as pending;
+-- admins approve or decline; members delete their own
+drop policy if exists events_select on public.events;
+create policy events_select on public.events for select to authenticated
+  using (public.is_approved());
+drop policy if exists events_insert on public.events;
+create policy events_insert on public.events for insert to authenticated
+  with check (
+    public.is_approved() and member = auth.uid()
+    and ((type = 'leave' and status = 'pending') or (type = 'schedule' and status = 'none'))
+  );
+drop policy if exists events_update on public.events;
+create policy events_update on public.events for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists events_delete on public.events;
+create policy events_delete on public.events for delete to authenticated
+  using (public.is_admin() or member = auth.uid());
+
+-- members: everyone reads; only admins edit
+drop policy if exists members_select on public.members;
+create policy members_select on public.members for select to anon, authenticated
+  using (true);
+drop policy if exists members_insert on public.members;
+create policy members_insert on public.members for insert to authenticated
+  with check (public.is_admin());
+drop policy if exists members_update on public.members;
+create policy members_update on public.members for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+drop policy if exists members_delete on public.members;
+create policy members_delete on public.members for delete to authenticated
+  using (public.is_admin());
