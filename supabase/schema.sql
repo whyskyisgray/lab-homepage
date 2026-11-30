@@ -439,3 +439,56 @@ grant execute on function public.is_approved() to anon;
 
 alter table public.notices add column if not exists image text not null default '';
 alter table public.notices add column if not exists has_image boolean generated always as (image <> '') stored;
+
+-- 15. Supply request report emailed twice a month ------------------------------
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
+
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+create table if not exists private.app_secrets (
+  key text primary key,
+  value text not null
+);
+insert into private.app_secrets (key, value)
+values ('cron_token', replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''))
+on conflict (key) do nothing;
+
+-- The scheduled job passes a token that only the database knows. Without it nothing is returned.
+create or replace function public.supply_report_data(p_token text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from private.app_secrets where key = 'cron_token' and value = p_token) then
+    raise exception 'not allowed';
+  end if;
+  return jsonb_build_object(
+    'recipients', coalesce((select jsonb_agg(email) from public.profiles where role = 'admin' and status = 'approved'), '[]'::jsonb),
+    'rows', coalesce((
+      select jsonb_agg(to_jsonb(t) order by t.created_at)
+      from (
+        select s.category, s.item, s.spec, s.unit_price, s.quantity, s.link, s.vendor, s.ordered, s.received,
+               coalesce(nullif(p.name_ko, ''), p.name, '') as requester,
+               to_char(s.created_at at time zone 'Asia/Seoul', 'YYYY-MM-DD') as requested_on,
+               s.created_at
+        from public.supplies s left join public.profiles p on p.id = s.requester
+      ) t), '[]'::jsonb)
+  );
+end;
+$$;
+revoke execute on function public.supply_report_data(text) from public;
+grant execute on function public.supply_report_data(text) to anon, authenticated;
+
+-- 09:00 Korea time on the 1st and 16th of each month
+select cron.unschedule(jobid) from cron.job where jobname = 'supply-report';
+select cron.schedule(
+  'supply-report',
+  '0 0 1,16 * *',
+  $job$
+  select net.http_post(
+    url := 'https://zwonzhskvokkqxusutpm.supabase.co/functions/v1/supply-report',
+    headers := '{"Content-Type": "application/json", "apikey": "sb_publishable_1uPVcO_uG8-xpO2o3N-hxQ_zAdCJLsB"}'::jsonb,
+    body := jsonb_build_object('token', (select value from private.app_secrets where key = 'cron_token')),
+    timeout_milliseconds := 30000
+  );
+  $job$
+);
