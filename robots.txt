@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://whyskyisgray.github.io/lab-homepage/sitemap.xml
