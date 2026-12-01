@@ -1422,6 +1422,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (!S.notices.length) host.appendChild(el('p', 'muted', 'No notices yet.'));
     S.notices.forEach(function (n) {
       var d = el('details', 'notice-item'), sm = el('summary');
+      if (n.pinned) d.open = true;
       sm.appendChild(el('span', 'nt-title', (n.pinned ? '[Pinned] ' : '') + n.title));
       if (!n.is_public) sm.appendChild(el('span', 'tag', 'Members only'));
       sm.appendChild(el('span', 'nt-date', localDate(n.created_at)));
@@ -1430,11 +1431,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       (n.body || '').split(/\n/).forEach(function (para) { if (para.trim()) body.appendChild(el('p', '', para.trim())); });
       if (!body.childNodes.length) body.appendChild(el('p', 'muted', n.title));
       if (n.has_image) {
-        d.addEventListener('toggle', async function () {
+        var showImage = async function () {
           if (!d.open || body.querySelector('img')) return;
           if (!noticeImages[n.id]) { var q = await sb.from('notices').select('image').eq('id', n.id); noticeImages[n.id] = q.data && q.data[0] ? q.data[0].image : ''; }
           if (noticeImages[n.id] && !body.querySelector('img')) { var im = document.createElement('img'); im.src = noticeImages[n.id]; im.alt = n.title; im.style.cssText = 'display:block;max-width:100%;margin-top:14px'; body.appendChild(im); }
-        });
+        };
+        d.addEventListener('toggle', showImage);
+        if (n.pinned) setTimeout(showImage, 0);
         sm.insertBefore(el('span', 'tag', 'Image'), sm.lastChild);
       }
       d.appendChild(body); host.appendChild(d);
