@@ -83,7 +83,7 @@ header.site { background: var(--white); border-bottom: 1px solid var(--gray-2); 
 .logo:hover { text-decoration: none; }
 .logo .mark { width: 38px; height: 38px; background: var(--ink); display: grid; place-items: center; }
 .logo .mark i { display: block; width: 18px; height: 3px; background: var(--white); box-shadow: 0 -7px 0 var(--gray-text), 0 7px 0 var(--gray-text); }
-.logo .name { white-space: nowrap; font-size: 13px; font-weight: 700; letter-spacing: 0.06em; line-height: 1.25; text-transform: uppercase; }
+.logo .name { white-space: nowrap; font-size: 19px; font-weight: 700; letter-spacing: 0.06em; line-height: 1.25; text-transform: uppercase; }
 nav.main { display: flex; flex-wrap: wrap; align-items: stretch; gap: 0 34px; font-size: 16px; font-weight: 500; }
 nav.main a { color: var(--ink); display: flex; align-items: center; padding: 10px 0; border-bottom: 3px solid transparent; border-top: 3px solid transparent; }
 nav.main a:hover { color: var(--gray-text); text-decoration: none; }
@@ -288,10 +288,25 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .comment p { margin: 0; font-size: 15px; color: #424245; }
 .comment .c-meta { font-size: 13px; color: var(--gray-text); margin-bottom: 3px; }
 .comment .c-meta b { color: var(--ink); font-weight: 600; margin-right: 4px; }
-.comment .c-meta .b { padding: 1px 8px; font-size: 12px; }
+.comment .c-meta .b { padding: 1px 8px; font-size: 12px; margin-left: 6px; }
+.comment.reply, .c-form.reply { margin-left: 28px; padding-left: 14px; border-left: 2px solid var(--gray-2); }
+.c-img { display: block; max-width: min(360px, 100%); max-height: 360px; margin-top: 8px; border: 1px solid var(--gray-2); }
+.newtag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: #b3261e; border: 1px solid #b3261e; padding: 0 6px; line-height: 1.6; white-space: nowrap; vertical-align: middle; }
+.like { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; margin-left: 6px; }
+.lv { font-size: 18px; line-height: 1; cursor: default; }
+.likebtn { font: inherit; font-size: 12px; font-weight: 500; padding: 2px 10px; border: 1px solid var(--gray-3); background: var(--white); color: var(--ink); cursor: pointer; }
+.likebtn:hover { background: var(--gray-1); }
+.likebtn.on { border-color: #b3261e; color: #b3261e; }
+.likeline { margin: 14px 0 0; }
+.likeline .like { margin-left: 0; }
+.likeline .lv { font-size: 24px; }
+.c-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.c-bar .grow { flex: 1; }
+.c-prev { display: inline-flex; align-items: center; gap: 8px; }
+.c-prev img { width: 56px; height: 56px; object-fit: cover; border: 1px solid var(--gray-3); }
 .comments .c-note { font-size: 14px; color: var(--gray-text); margin: 12px 0 0; }
-.c-form { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; }
-.c-form textarea { flex: 1; font: inherit; font-size: 15px; line-height: 1.5; padding: 9px 12px; border: 1px solid var(--gray-3); background: var(--white); color: var(--ink); resize: vertical; min-width: 0; }
+.c-form { display: grid; gap: 8px; margin-top: 14px; }
+.c-form textarea { width: 100%; font: inherit; font-size: 15px; line-height: 1.5; padding: 9px 12px; border: 1px solid var(--gray-3); background: var(--white); color: var(--ink); resize: vertical; min-width: 0; }
 
 footer { background: var(--ink); color: var(--gray-1); padding: 48px 0 52px; font-size: 14px; }
 footer p { margin: 0 0 6px; }
@@ -1311,7 +1326,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       if (!one) { host.appendChild(el('p', 'muted', 'This post was not found.')); return; }
       var box = el('article', 'news');
       box.appendChild(el('p', 'date', localDate(one.created_at)));
-      box.appendChild(el('h2', '', one.title));
+      var h2 = el('h2', '', one.title); if (isNew(one.created_at)) { h2.appendChild(document.createTextNode(' ')); h2.appendChild(newTag()); } box.appendChild(h2);
+      var nlk = el('p', 'likeline'); nlk.appendChild(likeWidget('news', one.id, renderNews)); box.appendChild(nlk);
       if (one.image_path) { var img = document.createElement('img'); img.src = newsPhotoUrl(one.image_path); img.alt = one.title; box.appendChild(img); }
       one.body.split(/\n\s*\n|\n/).forEach(function (para) { if (para.trim()) box.appendChild(el('p', '', para.trim())); });
       var foot = el('p', 'by', one.author_name ? 'Posted by ' + one.author_name : '');
@@ -1342,10 +1358,10 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var pic = el('div', 'npic');
       if (n.image_path) { var im = document.createElement('img'); im.src = newsPhotoUrl(n.image_path); im.alt = ''; im.loading = 'lazy'; pic.appendChild(im); }
       var text = el('div', 'ntext');
-      text.appendChild(el('h3', '', n.title));
+      var h3 = el('h3', '', n.title); if (isNew(n.created_at)) { h3.appendChild(document.createTextNode(' ')); h3.appendChild(newTag()); } text.appendChild(h3);
       text.appendChild(el('p', 'excerpt', n.body.replace(/\s+/g, ' ').trim()));
       var cn = S.comments.filter(function (c) { return c.kind === 'news' && c.target_id === n.id; }).length;
-      text.appendChild(el('p', 'date', localDate(n.created_at) + (cn ? '  |  Comments ' + cn : '')));
+      var dl = el('p', 'date', localDate(n.created_at) + (cn ? '  |  Comments ' + cn : '') + '  '); dl.appendChild(levelMark('news', n.id)); text.appendChild(dl);
       row.appendChild(pic); row.appendChild(text); host.appendChild(row);
     });
   }
@@ -1420,50 +1436,143 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     myLoadedFor = null; await loadMembers(); await refresh(); fail($('my-ok'), '저장했습니다. Members 페이지에 바로 반영됩니다.');
   });
 
-  /* comments on news and notices: anyone who can read the post reads them, approved members write */
-  var commentDrafts = {}, commentConfirm = null, openNotices = {};
-  async function loadComments() {
-    var r = await sb.from('comments').select('*').order('created_at');
-    if (r.error) { S.comments = []; return; }
-    S.comments = r.data;
+  /* comments, replies, likes and NEW marks on news and notices */
+  var commentDrafts = {}, commentDraftImages = {}, commentImages = {}, commentConfirm = null, openNotices = {}, replyOpen = {};
+  var LEVELS = ['🌰', '🌱', '🌿', '🪴', '🌳', '🍎'];
+  var likes = { members: 0, counts: {}, mine: {} };
+  function isNew(iso) { return Date.now() - new Date(iso).getTime() < 2 * 24 * 60 * 60 * 1000; }
+  function newTag() { return el('span', 'newtag', '🐣 NEW'); }
+  async function loadLikes() {
+    var r = await sb.rpc('like_summary');
+    if (r.error || !r.data) return;
+    likes.members = Number(r.data.members) || 0; likes.counts = {};
+    (r.data.counts || []).forEach(function (c) { likes.counts[c.kind + '-' + c.target_id] = Number(c.n); });
+    likes.mine = {};
+    if (me()) {
+      var m = await sb.from('likes').select('kind,target_id').eq('user_id', S.uid);
+      (m.data || []).forEach(function (c) { likes.mine[c.kind + '-' + c.target_id] = true; });
+    }
   }
-  function commentBlock(kind, id, rerender) {
-    var u = me(), key = kind + '-' + id, wrap = el('div', 'comments');
-    var list = S.comments.filter(function (c) { return c.kind === kind && c.target_id === id; });
-    wrap.appendChild(el('p', 'c-head', 'Comments' + (list.length ? ' (' + list.length + ')' : '')));
-    list.forEach(function (c) {
-      var row = el('div', 'comment'), meta = el('p', 'c-meta');
-      meta.appendChild(el('b', '', c.author_name || 'Member'));
-      meta.appendChild(document.createTextNode(' ' + localDate(c.created_at)));
-      if (u && (u.role === 'admin' || c.author === u.id)) {
-        meta.appendChild(document.createTextNode(' '));
-        meta.appendChild(btn(commentConfirm === c.id ? 'Confirm delete' : 'Delete', commentConfirm === c.id ? 'danger' : 'ghost', async function () {
-          if (commentConfirm !== c.id) { commentConfirm = c.id; rerender(); return; }
-          commentConfirm = null;
-          var r = await sb.from('comments').delete().eq('id', c.id);
-          if (r.error) toast('변경 내용이 저장되지 않았습니다. ' + r.error.message);
-          await loadComments(); rerender();
-        }));
-      }
-      row.appendChild(meta);
-      c.body.split(/\n/).forEach(function (line) { if (line.trim()) row.appendChild(el('p', '', line.trim())); });
-      wrap.appendChild(row);
+  function likeLevel(key) {
+    var n = likes.counts[key] || 0;
+    if (!n || !likes.members) return 0;
+    return Math.max(1, Math.min(5, Math.ceil(n / likes.members * 5)));
+  }
+  function levelMark(kind, id) {
+    var key = kind + '-' + id, s = el('span', 'lv', LEVELS[likeLevel(key)]);
+    s.title = (likes.counts[key] || 0) + ' of ' + likes.members + ' members liked this';
+    s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Interest level ' + (likeLevel(key) + 1) + ' of 6');
+    return s;
+  }
+  function likeWidget(kind, id, rerender) {
+    var key = kind + '-' + id, box = el('span', 'like');
+    box.appendChild(levelMark(kind, id));
+    if (!me()) return box;
+    var mine = !!likes.mine[key], b = el('button', 'likebtn' + (mine ? ' on' : ''), mine ? '♥ Liked' : '♡ Like');
+    b.type = 'button'; b.setAttribute('aria-pressed', String(mine));
+    b.addEventListener('click', async function (ev) {
+      ev.preventDefault(); ev.stopPropagation(); b.disabled = true;
+      var r = mine ? await sb.from('likes').delete().eq('kind', kind).eq('target_id', id).eq('user_id', S.uid) : await sb.from('likes').insert({ kind: kind, target_id: id });
+      if (r.error) toast('변경 내용이 저장되지 않았습니다. ' + r.error.message);
+      await loadLikes(); rerender();
     });
-    if (!u) { wrap.appendChild(el('p', 'c-note', list.length ? 'Log in to write a comment.' : 'No comments yet. Log in to write one.')); return wrap; }
-    var form = el('form', 'c-form'), ta = document.createElement('textarea'), send = el('button', 'b sm', 'Comment');
-    ta.id = 'cm-' + key; ta.rows = 2; ta.maxLength = 2000; ta.setAttribute('aria-label', 'Write a comment'); ta.placeholder = '댓글을 입력하세요'; ta.value = commentDrafts[key] || '';
+    box.appendChild(b);
+    return box;
+  }
+  async function loadComments() {
+    var r = await sb.from('comments').select('id,kind,target_id,parent_id,body,author,author_name,created_at,has_image').order('created_at');
+    S.comments = r.error ? [] : r.data;
+    await loadLikes();
+  }
+  async function fillCommentImages(wrap) {
+    var need = [];
+    wrap.querySelectorAll('[data-cimg]').forEach(function (n) { var id = Number(n.dataset.cimg); if (!commentImages[id]) need.push(id); });
+    if (need.length) {
+      var r = await sb.from('comments').select('id,image').in('id', need);
+      (r.data || []).forEach(function (x) { commentImages[x.id] = x.image; });
+    }
+    wrap.querySelectorAll('[data-cimg]').forEach(function (n) {
+      var src = commentImages[Number(n.dataset.cimg)];
+      if (src && !n.querySelector('img')) { var im = document.createElement('img'); im.src = src; im.alt = 'Image attached to the comment'; im.className = 'c-img'; n.appendChild(im); }
+    });
+  }
+  function commentForm(kind, id, parentId, rerender) {
+    var u = me(), key = kind + '-' + id + (parentId ? '-r' + parentId : '');
+    var form = el('form', 'c-form'), ta = document.createElement('textarea'), bar = el('div', 'c-bar'), prev = el('span', 'c-prev');
+    var pick = document.createElement('input'), add = el('button', 'b ghost sm', 'Image'), send = el('button', 'b sm', parentId ? 'Reply' : 'Comment');
+    ta.id = 'cm-' + key; ta.rows = 2; ta.maxLength = 2000; ta.setAttribute('aria-label', parentId ? 'Write a reply' : 'Write a comment');
+    ta.placeholder = '댓글을 입력하세요. 복사한 그림은 여기에 붙여넣으면 첨부됩니다.'; ta.value = commentDrafts[key] || '';
+    pick.type = 'file'; pick.accept = 'image/*'; pick.id = 'cf-' + key; pick.hidden = true; pick.setAttribute('aria-label', 'Image file');
+    add.type = 'button'; send.type = 'submit';
+    function showPrev() {
+      prev.textContent = '';
+      if (!commentDraftImages[key]) return;
+      var im = document.createElement('img'); im.src = commentDraftImages[key]; im.alt = 'Attached image'; prev.appendChild(im);
+      prev.appendChild(btn('Remove', 'ghost', function () { delete commentDraftImages[key]; showPrev(); }));
+    }
+    async function attach(file) {
+      try { commentDraftImages[key] = await blobToDataUrl(await resize(file, 1000)); showPrev(); }
+      catch (e) { toast(e.message || '그림을 첨부하지 못했습니다.'); }
+    }
     ta.addEventListener('input', function () { commentDrafts[key] = ta.value; });
-    send.type = 'submit';
+    ta.addEventListener('paste', function (ev) {
+      var items = (ev.clipboardData && ev.clipboardData.items) || [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].kind === 'file' && /^image\//.test(items[i].type)) { ev.preventDefault(); attach(items[i].getAsFile()); return; }
+      }
+    });
+    add.addEventListener('click', function () { pick.click(); });
+    pick.addEventListener('change', function () { if (pick.files && pick.files[0]) attach(pick.files[0]); pick.value = ''; });
     form.addEventListener('submit', async function (ev) {
       ev.preventDefault();
-      var text = ta.value.trim(); if (!text) { ta.focus(); return; }
+      var text = ta.value.trim(), image = commentDraftImages[key] || '';
+      if (!text && !image) { ta.focus(); return; }
       send.disabled = true;
-      var r = await sb.from('comments').insert({ kind: kind, target_id: id, body: text, author_name: u.name });
+      var row = { kind: kind, target_id: id, body: text, author_name: u.name, image: image };
+      if (parentId) row.parent_id = parentId;
+      var r = await sb.from('comments').insert(row);
       send.disabled = false;
       if (r.error) { toast('댓글이 저장되지 않았습니다. ' + r.error.message); return; }
-      commentDrafts[key] = ''; await loadComments(); rerender();
+      commentDrafts[key] = ''; delete commentDraftImages[key]; if (parentId) replyOpen[parentId] = false;
+      await loadComments(); rerender();
     });
-    form.appendChild(ta); form.appendChild(send); wrap.appendChild(form);
+    bar.appendChild(add); bar.appendChild(pick); bar.appendChild(prev); bar.appendChild(el('span', 'grow')); bar.appendChild(send);
+    form.appendChild(ta); form.appendChild(bar); showPrev();
+    return form;
+  }
+  function commentRow(c, kind, id, rerender, isReply) {
+    var u = me(), row = el('div', 'comment' + (isReply ? ' reply' : '')), meta = el('p', 'c-meta');
+    meta.appendChild(el('b', '', c.author_name || 'Member'));
+    meta.appendChild(document.createTextNode(' ' + localDate(c.created_at) + ' '));
+    if (isNew(c.created_at)) meta.appendChild(newTag());
+    meta.appendChild(likeWidget('comment', c.id, rerender));
+    if (u && !isReply) meta.appendChild(btn(replyOpen[c.id] ? 'Cancel reply' : 'Reply', 'ghost', function () { replyOpen[c.id] = !replyOpen[c.id]; rerender(); }));
+    if (u && (u.role === 'admin' || c.author === u.id)) {
+      meta.appendChild(btn(commentConfirm === c.id ? 'Confirm delete' : 'Delete', commentConfirm === c.id ? 'danger' : 'ghost', async function () {
+        if (commentConfirm !== c.id) { commentConfirm = c.id; rerender(); return; }
+        commentConfirm = null;
+        var r = await sb.from('comments').delete().eq('id', c.id);
+        if (r.error) toast('변경 내용이 저장되지 않았습니다. ' + r.error.message);
+        await loadComments(); rerender();
+      }));
+    }
+    row.appendChild(meta);
+    (c.body || '').split(/\n/).forEach(function (line) { if (line.trim()) row.appendChild(el('p', '', line.trim())); });
+    if (c.has_image) { var holder = el('div'); holder.dataset.cimg = c.id; row.appendChild(holder); }
+    return row;
+  }
+  function commentBlock(kind, id, rerender) {
+    var u = me(), wrap = el('div', 'comments');
+    var list = S.comments.filter(function (c) { return c.kind === kind && c.target_id === id; });
+    wrap.appendChild(el('p', 'c-head', 'Comments' + (list.length ? ' (' + list.length + ')' : '')));
+    list.filter(function (c) { return !c.parent_id; }).forEach(function (c) {
+      wrap.appendChild(commentRow(c, kind, id, rerender, false));
+      list.filter(function (x) { return x.parent_id === c.id; }).forEach(function (x) { wrap.appendChild(commentRow(x, kind, id, rerender, true)); });
+      if (u && replyOpen[c.id]) { var rf = commentForm(kind, id, c.id, rerender); rf.classList.add('reply'); wrap.appendChild(rf); }
+    });
+    if (!u) wrap.appendChild(el('p', 'c-note', list.length ? 'Log in to write a comment.' : 'No comments yet. Log in to write one.'));
+    else wrap.appendChild(commentForm(kind, id, null, rerender));
+    fillCommentImages(wrap);
     return wrap;
   }
 
@@ -1487,7 +1596,9 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       if (n.pinned ? openNotices[n.id] !== false : openNotices[n.id]) d.open = true;
       d.addEventListener('toggle', function () { openNotices[n.id] = d.open; });
       sm.appendChild(el('span', 'nt-title', (n.pinned ? '[Pinned] ' : '') + n.title));
+      if (isNew(n.created_at)) sm.appendChild(newTag());
       if (!n.is_public) sm.appendChild(el('span', 'tag', 'Members only'));
+      sm.appendChild(levelMark('notice', n.id));
       sm.appendChild(el('span', 'nt-date', localDate(n.created_at)));
       d.appendChild(sm);
       var body = el('div', 'nt-body');
@@ -1503,6 +1614,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         if (d.open) setTimeout(showImage, 0);
         sm.insertBefore(el('span', 'tag', 'Image'), sm.lastChild);
       }
+      var lk = el('p', 'likeline'); lk.appendChild(likeWidget('notice', n.id, renderNotices)); body.appendChild(lk);
       d.appendChild(body); d.appendChild(commentBlock('notice', n.id, renderNotices)); host.appendChild(d);
     });
     var rows = $('notice-rows'); rows.textContent = '';

@@ -537,3 +537,66 @@ create trigger news_remove_comments after delete on public.news
 drop trigger if exists notices_remove_comments on public.notices;
 create trigger notices_remove_comments after delete on public.notices
   for each row execute function public.remove_comments_of_post('notice');
+
+-- 17. Replies, images on comments, and likes -----------------------------------
+alter table public.comments add column if not exists parent_id bigint references public.comments (id) on delete cascade;
+alter table public.comments add column if not exists image text not null default '';
+alter table public.comments add column if not exists has_image boolean generated always as (image <> '') stored;
+alter table public.comments drop constraint if exists comments_body_check;
+alter table public.comments drop constraint if exists comments_body_or_image;
+alter table public.comments add constraint comments_body_or_image
+  check (length(body) <= 2000 and length(image) <= 600000 and (length(trim(body)) > 0 or image <> ''));
+
+create table if not exists public.likes (
+  kind text not null check (kind in ('news', 'notice', 'comment')),
+  target_id bigint not null,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (kind, target_id, user_id)
+);
+alter table public.likes enable row level security;
+grant select, insert, delete on public.likes to authenticated;
+
+drop policy if exists likes_select on public.likes;
+create policy likes_select on public.likes for select to authenticated
+  using (user_id = auth.uid());
+drop policy if exists likes_insert on public.likes;
+create policy likes_insert on public.likes for insert to authenticated
+  with check (public.is_approved() and user_id = auth.uid());
+drop policy if exists likes_delete on public.likes;
+create policy likes_delete on public.likes for delete to authenticated
+  using (user_id = auth.uid());
+
+-- Totals only: how many approved members there are and how many likes each post or comment has.
+create or replace function public.like_summary()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'members', (select count(*) from public.profiles where status = 'approved'),
+    'counts', coalesce((select jsonb_agg(jsonb_build_object('kind', kind, 'target_id', target_id, 'n', n))
+                        from (select kind, target_id, count(*) as n from public.likes group by kind, target_id) t), '[]'::jsonb)
+  );
+$$;
+revoke execute on function public.like_summary() from public;
+grant execute on function public.like_summary() to anon, authenticated;
+
+create or replace function public.remove_comments_of_post()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.comments where kind = tg_argv[0] and target_id = old.id;
+  delete from public.likes where kind = tg_argv[0] and target_id = old.id;
+  return old;
+end;
+$$;
+revoke execute on function public.remove_comments_of_post() from public, anon, authenticated;
+
+create or replace function public.remove_likes_of_comment()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.likes where kind = 'comment' and target_id = old.id;
+  return old;
+end;
+$$;
+revoke execute on function public.remove_likes_of_comment() from public, anon, authenticated;
+drop trigger if exists comments_remove_likes on public.comments;
+create trigger comments_remove_likes after delete on public.comments
+  for each row execute function public.remove_likes_of_comment();
