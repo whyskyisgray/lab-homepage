@@ -487,13 +487,9 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 
   <!-- NEWS -->
   <div class="page" data-page="news">
-    <div class="banner sub"><div class="wrap"><p class="small">Plant Bioinformatics Lab.</p><h1>News</h1></div></div>
+    <div class="banner sub"><div class="wrap" style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px"><div><p class="small">Plant Bioinformatics Lab.</p><h1>News</h1></div><button type="button" class="b member-only" id="n-open" hidden>Write news</button></div></div>
     <section class="sec">
       <div class="wrap">
-        <div class="toolbar member-only" hidden style="max-width:860px;margin-bottom:28px">
-          <span class="grow"></span>
-          <button type="button" class="b" id="n-open">Write news</button>
-        </div>
         <div class="block" id="n-panel" hidden>
           <form class="form" id="news-form" novalidate style="max-width:860px">
             <h3 id="n-form-title">Write news</h3>
@@ -1442,9 +1438,9 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var box = el('article', 'news');
       box.appendChild(el('p', 'date', newsDate(one)));
       var h2 = el('h2', '', one.title); if (isNew(one.created_at)) { h2.appendChild(document.createTextNode(' ')); h2.appendChild(newTag()); } box.appendChild(h2);
-      var nlk = el('p', 'likeline'); nlk.appendChild(likeWidget('news', one.id, renderNews)); box.appendChild(nlk);
       newsPaths(one).forEach(function (pth) { var img = document.createElement('img'); img.src = newsPhotoUrl(pth); img.alt = one.title; img.loading = 'lazy'; box.appendChild(img); });
       one.body.split(/\n\s*\n|\n/).forEach(function (para) { if (para.trim()) box.appendChild(el('p', '', para.trim())); });
+      var nlk = el('p', 'likeline'); nlk.appendChild(likeWidget('news', one.id, renderNews)); box.appendChild(nlk);
       var foot = el('p', 'by', 'Posted by 익명의 기자');
       if (u && u.role === 'admin' && one.author_name) foot.appendChild(el('span', 'muted', ' (관리자에게만 보임: ' + one.author_name + ')'));
       if (u && (u.role === 'admin' || one.mine)) {
@@ -1824,7 +1820,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         var showImage = async function () {
           if (!d.open || body.querySelector('img')) return;
           await noticeImage(n.id);
-          if (noticeImages[n.id] && !body.querySelector('img')) { var im = document.createElement('img'); im.src = noticeImages[n.id]; im.alt = n.title; im.style.cssText = 'display:block;max-width:100%;margin-top:14px'; body.appendChild(im); }
+          if (noticeImages[n.id] && !body.querySelector('img')) { var im = document.createElement('img'); im.src = noticeImages[n.id]; im.alt = n.title; im.style.cssText = 'display:block;max-width:100%;margin-top:14px'; body.insertBefore(im, body.querySelector('.likeline')); }
         };
         d.addEventListener('toggle', showImage);
         if (d.open) setTimeout(showImage, 0);
