@@ -636,3 +636,45 @@ create policy news_photo_delete on storage.objects for delete to authenticated
 -- 21. Reactions are ordinary reply comments holding one emoji, so no extra table is needed.
 drop function if exists public.reaction_summary();
 drop table if exists public.reactions;
+
+-- 22. Protocols: code protocols and server guides, approved members only -------
+-- The documents themselves live only in the database, never in this repository.
+create table if not exists public.protocols (
+  id bigint generated always as identity primary key,
+  category text not null,
+  title text not null,
+  body text not null default '',
+  sort int not null default 0,
+  updated_at timestamptz not null default now(),
+  created_at timestamptz not null default now()
+);
+alter table public.protocols enable row level security;
+revoke all on public.protocols from anon;
+grant select, insert, update, delete on public.protocols to authenticated;
+drop policy if exists protocols_select on public.protocols;
+create policy protocols_select on public.protocols for select to authenticated using (public.is_approved());
+drop policy if exists protocols_insert on public.protocols;
+create policy protocols_insert on public.protocols for insert to authenticated with check (public.is_admin());
+drop policy if exists protocols_update on public.protocols;
+create policy protocols_update on public.protocols for update to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists protocols_delete on public.protocols;
+create policy protocols_delete on public.protocols for delete to authenticated using (public.is_admin());
+
+-- 23. Notifications: replies to my comments and comments on my posts -----------
+alter table public.profiles add column if not exists notif_seen_at timestamptz not null default now();
+create or replace function public.mark_notifications_seen()
+returns timestamptz language sql security definer set search_path = public as $$
+  update public.profiles set notif_seen_at = now() where id = auth.uid() returning notif_seen_at;
+$$;
+revoke all on function public.mark_notifications_seen() from public, anon;
+grant execute on function public.mark_notifications_seen() to authenticated;
+
+create or replace function public.my_post_ids()
+returns table (kind text, id bigint)
+language sql stable security definer set search_path = public as $$
+  select 'news', n.id from public.news n where n.author = auth.uid()
+  union all
+  select 'notice', t.id from public.notices t where t.author = auth.uid();
+$$;
+revoke all on function public.my_post_ids() from public, anon;
+grant execute on function public.my_post_ids() to authenticated;
