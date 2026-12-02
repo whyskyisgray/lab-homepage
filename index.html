@@ -812,6 +812,12 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   window.addEventListener('hashchange', show);
   show();
   window.labShow = function () { show(true); };
+  /* the site title reloads the page and lands on Home */
+  document.querySelector('a.logo').addEventListener('click', function (ev) {
+    ev.preventDefault();
+    try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) { location.hash = '#home'; }
+    location.reload();
+  });
   document.querySelectorAll('.dd-menu a').forEach(function (a) { a.addEventListener('click', function () { a.blur(); }); });
 })();
 
