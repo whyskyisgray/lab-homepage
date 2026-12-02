@@ -1743,6 +1743,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
 
   /* home: the five most recent posts and comments */
+  var actAll = false;
   function renderActivity() {
     var sec = $('home-activity'), host = $('activity-list'), items = []; host.textContent = '';
     S.news.forEach(function (n) { items.push({ at: n.created_at, kind: 'News', text: n.title, href: '#news-' + n.id }); });
@@ -1753,7 +1754,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       items.push({ at: c.created_at, kind: c.parent_id ? 'Reply' : 'Comment', text: (c.author_name || 'Member') + ' on "' + post.title + '"', href: (c.kind === 'news' ? '#news-' : '#notices-') + post.id });
     });
     items.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
-    items = items.slice(0, 5);
+    var total = items.length; if (!actAll) items = items.slice(0, 5);
     sec.hidden = !items.length;
     items.forEach(function (it) {
       var a = el('a', 'act'); a.href = it.href;
@@ -1763,6 +1764,11 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       a.appendChild(el('span', 'act-date', localDate(it.at)));
       host.appendChild(a);
     });
+    if (total > 5) {
+      var more = el('p'); more.style.margin = '16px 0 0';
+      more.appendChild(btn(actAll ? 'Show less' : 'More (' + total + ')', 'ghost', function () { actAll = !actAll; renderActivity(); }));
+      host.appendChild(more);
+    }
   }
 
   /* pinned notices pop up on Home as small cards, which can be put away for three days */
