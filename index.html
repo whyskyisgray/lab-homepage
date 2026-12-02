@@ -303,6 +303,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .c-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .c-bar .grow { flex: 1; }
 .c-prev { display: inline-flex; align-items: center; gap: 8px; }
+.n-prev { display: flex; flex-wrap: wrap; gap: 12px; }
+.n-prev figure { margin: 0; display: grid; gap: 6px; justify-items: start; }
+.n-prev img { width: 120px; height: 90px; object-fit: cover; border: 1px solid var(--gray-3); display: block; }
+.n-prev .tag { font-size: 12px; color: var(--gray-6, #6e6e73); }
 .c-prev img { width: 56px; height: 56px; object-fit: cover; border: 1px solid var(--gray-3); }
 .comments .c-note { font-size: 14px; color: var(--gray-text); margin: 12px 0 0; }
 .c-form { display: grid; gap: 8px; margin-top: 14px; }
@@ -453,13 +457,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         <div class="block" id="n-panel" hidden>
           <form class="form" id="news-form" novalidate style="max-width:860px">
             <h3 id="n-form-title">Write news</h3>
-            <p class="notice" style="margin:0">뉴스 기사처럼 써 주세요. 제목에는 무슨 일이 있었는지 쓰고, 첫 문장들에 누가, 무엇을, 언제, 어디서 했는지 밝혀 주세요. 연구실 밖 사람이 읽어도 이해할 수 있도록 기자가 쓰듯 3인칭의 완성된 문장으로 써 주세요. 사진은 꼭 한 장 넣어야 합니다.</p>
+            <p class="notice" style="margin:0">뉴스 기사처럼 써 주세요. 제목에는 무슨 일이 있었는지 쓰고, 첫 문장들에 누가, 무엇을, 언제, 어디서 했는지 밝혀 주세요. 연구실 밖 사람이 읽어도 이해할 수 있도록 기자가 쓰듯 3인칭의 완성된 문장으로 써 주세요. 사진은 한 장 이상 꼭 넣어야 합니다. 글쓴이는 "익명의 기자"로 표시되고 누가 썼는지는 관리자만 볼 수 있습니다.</p>
             <label class="field" for="n-title">Headline<input type="text" id="n-title" autocomplete="off" placeholder="Lab member wins the Best Poster Award at the autumn meeting"></label>
             <label class="field" for="n-date" style="max-width:240px">Date of the event (필수)<input type="date" id="n-date"></label>
             <p class="muted" style="font-size:13px;margin:-8px 0 0">글을 쓰는 날이 아니라 일이 있었던 날을 고릅니다. News 목록은 이 날짜 순서로 나옵니다.</p>
-            <label class="field" for="n-photo">Photo (필수)<input type="file" id="n-photo" accept="image/*"></label>
-            <p class="muted" style="font-size:13px;margin:-8px 0 0">복사한 사진이나 화면 캡처는 이 양식 안 아무 곳에서나 붙여넣으면(Ctrl+V) 첨부됩니다.</p>
-            <div class="c-prev" id="n-preview" hidden></div>
+            <label class="field" for="n-photo">Photos (필수, 여러 장 가능)<input type="file" id="n-photo" accept="image/*" multiple></label>
+            <p class="muted" style="font-size:13px;margin:-8px 0 0">복사한 사진이나 화면 캡처는 이 양식 안 아무 곳에서나 붙여넣으면(Ctrl+V) 첨부됩니다. 사진은 최대 10장까지 넣을 수 있고 첫 번째 사진이 목록의 대표 사진이 됩니다.</p>
+            <div class="n-prev" id="n-preview" hidden></div>
             <label class="field" for="n-body">Article<textarea id="n-body" rows="8"></textarea></label>
             <p class="err" id="n-err" hidden></p>
             <div class="row"><button type="submit" class="b" id="n-save">Post news</button><button type="button" class="b ghost" id="n-cancel">Cancel</button></div>
@@ -1315,9 +1319,14 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   function newsPhotoUrl(path) { return path ? sb.storage.from('news').getPublicUrl(path).data.publicUrl : ''; }
   async function loadNews() {
-    var r = await sb.from('news').select('*').order('event_date', { ascending: false });
+    var r = await sb.from('news').select('id,title,body,image_path,image_paths,event_date,created_at').order('event_date', { ascending: false });
     if (r.error) { toast('뉴스를 불러오지 못했습니다. ' + r.error.message); return; }
     S.news = r.data.slice().sort(function (a, b) { var x = a.event_date || localDate(a.created_at), y = b.event_date || localDate(b.created_at); return x < y ? 1 : x > y ? -1 : (a.created_at < b.created_at ? 1 : -1); });
+    /* who wrote a post: admins get the name, a writer gets a flag on their own posts, nobody else gets anything */
+    if (S.uid) {
+      var pr = await sb.rpc('news_private');
+      if (!pr.error && pr.data) pr.data.forEach(function (x) { var n = S.news.filter(function (y) { return y.id === x.id; })[0]; if (n) { n.mine = !!x.mine; n.author_name = x.author_name || ''; } });
+    }
   }
   function newsDate(n) { return n.event_date || localDate(n.created_at); }
   // Lets a form take an image pasted from the clipboard. Returns get() for the pasted file and clear().
@@ -1338,8 +1347,39 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     input.addEventListener('change', function () { if (input.files && input.files[0]) { held = null; show(); } });
     return { get: function () { return held; }, clear: function () { held = null; show(); } };
   }
-  var newsPaste = pastedImage('news-form', 'n-photo', 'n-preview');
-  function closeNewsForm() { nEditing = null; newsPaste.clear(); $('news-form').reset(); $('n-form-title').textContent = 'Write news'; $('n-save').textContent = 'Post news'; $('n-err').hidden = true; $('n-panel').hidden = true; }
+  /* news photos: several per post, chosen or pasted, the first one is the cover */
+  var NEWS_MAX = 10, nPhotos = [];
+  function newsPaths(n) { return n.image_paths && n.image_paths.length ? n.image_paths : (n.image_path ? [n.image_path] : []); }
+  function showNewsPhotos() {
+    var prev = $('n-preview'); prev.textContent = ''; prev.hidden = !nPhotos.length;
+    nPhotos.forEach(function (ph, i) {
+      var fig = el('figure'), img = document.createElement('img');
+      if (ph.path) img.src = newsPhotoUrl(ph.path);
+      else { if (!ph.url && window.URL && URL.createObjectURL) ph.url = URL.createObjectURL(ph.file); img.src = ph.url || ''; }
+      img.alt = ''; fig.appendChild(img);
+      fig.appendChild(el('span', 'tag', i === 0 ? '대표 사진' : '사진 ' + (i + 1)));
+      var bar = el('div', 'row');
+      if (i > 0) bar.appendChild(btn('맨 앞으로', 'ghost', function () { nPhotos.splice(i, 1); nPhotos.unshift(ph); showNewsPhotos(); }));
+      bar.appendChild(btn('Remove', 'ghost', function () { nPhotos.splice(i, 1); showNewsPhotos(); }));
+      fig.appendChild(bar); prev.appendChild(fig);
+    });
+  }
+  function addNewsFiles(files) {
+    var err = $('n-err'); err.hidden = true;
+    for (var i = 0; i < files.length; i++) {
+      if (!files[i] || !/^image\//.test(files[i].type || '')) continue;
+      if (nPhotos.length >= NEWS_MAX) { fail(err, '사진은 최대 ' + NEWS_MAX + '장까지 넣을 수 있습니다.'); break; }
+      nPhotos.push({ file: files[i] });
+    }
+    showNewsPhotos();
+  }
+  $('n-photo').addEventListener('change', function () { addNewsFiles(Array.prototype.slice.call(this.files || [])); this.value = ''; });
+  $('news-form').addEventListener('paste', function (ev) {
+    var items = (ev.clipboardData && ev.clipboardData.items) || [], got = [];
+    for (var i = 0; i < items.length; i++) if (items[i].kind === 'file' && /^image\//.test(items[i].type)) got.push(items[i].getAsFile());
+    if (got.length) { ev.preventDefault(); addNewsFiles(got); }
+  });
+  function closeNewsForm() { nEditing = null; nPhotos = []; showNewsPhotos(); $('news-form').reset(); $('n-form-title').textContent = 'Write news'; $('n-save').textContent = 'Post news'; $('n-err').hidden = true; $('n-panel').hidden = true; }
   $('n-open').addEventListener('click', function () { closeNewsForm(); $('n-date').value = todayStr(); $('n-panel').hidden = false; $('n-title').focus(); });
   $('n-cancel').addEventListener('click', closeNewsForm);
   function currentNewsId() { var m = (location.hash || '').match(/^#news-(\d+)$/); return m ? Number(m[1]) : null; }
@@ -1354,13 +1394,15 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       box.appendChild(el('p', 'date', newsDate(one)));
       var h2 = el('h2', '', one.title); if (isNew(one.created_at)) { h2.appendChild(document.createTextNode(' ')); h2.appendChild(newTag()); } box.appendChild(h2);
       var nlk = el('p', 'likeline'); nlk.appendChild(likeWidget('news', one.id, renderNews)); box.appendChild(nlk);
-      if (one.image_path) { var img = document.createElement('img'); img.src = newsPhotoUrl(one.image_path); img.alt = one.title; box.appendChild(img); }
+      newsPaths(one).forEach(function (pth) { var img = document.createElement('img'); img.src = newsPhotoUrl(pth); img.alt = one.title; img.loading = 'lazy'; box.appendChild(img); });
       one.body.split(/\n\s*\n|\n/).forEach(function (para) { if (para.trim()) box.appendChild(el('p', '', para.trim())); });
-      var foot = el('p', 'by', one.author_name ? 'Posted by ' + one.author_name : '');
-      if (u && (u.role === 'admin' || one.author === u.id)) {
+      var foot = el('p', 'by', 'Posted by 익명의 기자');
+      if (u && u.role === 'admin' && one.author_name) foot.appendChild(el('span', 'muted', ' (관리자에게만 보임: ' + one.author_name + ')'));
+      if (u && (u.role === 'admin' || one.mine)) {
         foot.appendChild(document.createTextNode(' '));
         foot.appendChild(btn('Edit', 'ghost', function () {
           closeNewsForm(); nEditing = one.id; $('n-title').value = one.title; $('n-body').value = one.body; $('n-date').value = newsDate(one);
+          nPhotos = newsPaths(one).map(function (pth) { return { path: pth }; }); showNewsPhotos();
           $('n-form-title').textContent = 'Edit news'; $('n-save').textContent = 'Save changes'; $('n-panel').hidden = false;
           $('news-form').scrollIntoView({ block: 'start' }); $('n-title').focus();
         }));
@@ -1370,7 +1412,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
           nConfirm = null; if (nEditing === one.id) closeNewsForm();
           var r = await sb.from('news').delete().eq('id', one.id);
           if (r.error) toast('변경 내용이 저장되지 않았습니다. ' + r.error.message);
-          else if (one.image_path) await sb.storage.from('news').remove([one.image_path]);
+          else if (newsPaths(one).length) await sb.storage.from('news').remove(newsPaths(one));
           await loadNews(); location.hash = '#news'; renderNews();
         }));
       }
@@ -1382,7 +1424,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     S.news.forEach(function (n) {
       var row = el('a', 'nrow'); row.href = '#news-' + n.id;
       var pic = el('div', 'npic');
-      if (n.image_path) { var im = document.createElement('img'); im.src = newsPhotoUrl(n.image_path); im.alt = ''; im.loading = 'lazy'; pic.appendChild(im); }
+      var cover = newsPaths(n)[0]; if (cover) { var im = document.createElement('img'); im.src = newsPhotoUrl(cover); im.alt = ''; im.loading = 'lazy'; pic.appendChild(im); }
       var text = el('div', 'ntext');
       var h3 = el('h3', '', n.title); if (isNew(n.created_at)) { h3.appendChild(document.createTextNode(' ')); h3.appendChild(newTag()); } text.appendChild(h3);
       text.appendChild(el('p', 'excerpt', n.body.replace(/\s+/g, ' ').trim()));
@@ -1393,27 +1435,30 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   onSubmit('news-form', async function () {
     var err = $('n-err'); err.hidden = true;
-    var title = $('n-title').value.trim(), body = $('n-body').value.trim(), file = ($('n-photo').files || [])[0] || newsPaste.get();
+    var title = $('n-title').value.trim(), body = $('n-body').value.trim();
     var old = nEditing ? S.news.filter(function (x) { return x.id === nEditing; })[0] : null;
     var when = $('n-date').value;
     if (!title) return fail(err, '기사 제목을 입력해 주세요.');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(when)) return fail(err, '일이 있었던 날짜를 골라 주세요.');
     if (when > todayStr()) return fail(err, '일이 있었던 날짜는 오늘보다 뒤일 수 없습니다.');
-    if (!file && !(old && old.image_path)) return fail(err, '사진을 한 장 골라 주세요. 사진 없이는 올릴 수 없습니다.');
+    if (!nPhotos.length) return fail(err, '사진을 한 장 이상 넣어 주세요. 사진 없이는 올릴 수 없습니다.');
     if (body.length < 30) return fail(err, '본문을 완성된 문장 몇 개로 써 주세요.');
-    var data = { title: title, body: body, event_date: when };
-    if (file) {
+    var paths = [], fresh = [];
+    for (var i = 0; i < nPhotos.length; i++) {
+      var ph = nPhotos[i];
+      if (ph.path) { paths.push(ph.path); continue; }
       var blob;
-      try { blob = await resize(file, 1600); } catch (e) { return fail(err, e.message); }
-      var path = S.uid + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.jpg';
+      try { blob = await resize(ph.file, 1600); } catch (e) { if (fresh.length) await sb.storage.from('news').remove(fresh); return fail(err, e.message); }
+      var path = 'p/' + Date.now() + '-' + Math.random().toString(36).slice(2, 10) + '.jpg';
       var up = await sb.storage.from('news').upload(path, blob, { contentType: 'image/jpeg' });
-      if (up.error) return fail(err, '사진이 올라가지 않았습니다. ' + up.error.message);
-      data.image_path = path;
+      if (up.error) { if (fresh.length) await sb.storage.from('news').remove(fresh); return fail(err, '사진이 올라가지 않았습니다. ' + up.error.message); }
+      ph.path = path; delete ph.file; paths.push(path); fresh.push(path);
     }
+    var data = { title: title, body: body, event_date: when, image_paths: paths, image_path: paths[0] };
     if (!old) data.author_name = me().name;
     var r = await (old ? sb.from('news').update(data).eq('id', old.id) : sb.from('news').insert(data));
     if (r.error) return fail(err, '뉴스가 저장되지 않았습니다. ' + r.error.message);
-    if (old && file && old.image_path) await sb.storage.from('news').remove([old.image_path]);
+    if (old) { var gone = newsPaths(old).filter(function (x) { return paths.indexOf(x) < 0; }); if (gone.length) await sb.storage.from('news').remove(gone); }
     closeNewsForm(); await loadNews(); renderNews();
   });
 

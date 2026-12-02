@@ -606,3 +606,29 @@ alter table public.news add column if not exists event_date date;
 update public.news set event_date = (created_at at time zone 'Asia/Seoul')::date where event_date is null;
 alter table public.news alter column event_date set default ((now() at time zone 'Asia/Seoul')::date);
 alter table public.news alter column event_date set not null;
+
+-- 19. News: several photos per post ---------------------------------------------
+alter table public.news add column if not exists image_paths text[] not null default '{}';
+update public.news set image_paths = array[image_path] where image_path <> '' and image_paths = '{}';
+
+-- 20. News: the writer is anonymous, only admins see who wrote a post -----------
+revoke select on public.news from anon, authenticated;
+grant select (id, title, body, image_path, image_paths, event_date, created_at) on public.news to anon, authenticated;
+
+create or replace function public.news_private()
+returns table (id bigint, author_name text, mine boolean)
+language sql stable security definer set search_path = public as $$
+  select n.id, case when public.is_admin() then n.author_name else '' end, n.author = auth.uid()
+  from public.news n
+  where public.is_admin() or n.author = auth.uid();
+$$;
+revoke all on function public.news_private() from public, anon;
+grant execute on function public.news_private() to authenticated;
+
+-- photo paths no longer carry the writer's account id
+drop policy if exists news_photo_insert on storage.objects;
+create policy news_photo_insert on storage.objects for insert to authenticated
+  with check (bucket_id = 'news' and public.is_approved());
+drop policy if exists news_photo_delete on storage.objects;
+create policy news_photo_delete on storage.objects for delete to authenticated
+  using (bucket_id = 'news' and (public.is_admin() or owner_id = auth.uid()::text or (storage.foldername(name))[1] = auth.uid()::text));
