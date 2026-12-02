@@ -456,6 +456,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
             <p class="notice" style="margin:0">뉴스 기사처럼 써 주세요. 제목에는 무슨 일이 있었는지 쓰고, 첫 문장들에 누가, 무엇을, 언제, 어디서 했는지 밝혀 주세요. 연구실 밖 사람이 읽어도 이해할 수 있도록 기자가 쓰듯 3인칭의 완성된 문장으로 써 주세요. 사진은 꼭 한 장 넣어야 합니다.</p>
             <label class="field" for="n-title">Headline<input type="text" id="n-title" autocomplete="off" placeholder="Lab member wins the Best Poster Award at the autumn meeting"></label>
             <label class="field" for="n-photo">Photo (필수)<input type="file" id="n-photo" accept="image/*"></label>
+            <p class="muted" style="font-size:13px;margin:-8px 0 0">복사한 사진이나 화면 캡처는 이 양식 안 아무 곳에서나 붙여넣으면(Ctrl+V) 첨부됩니다.</p>
+            <div class="c-prev" id="n-preview" hidden></div>
             <label class="field" for="n-body">Article<textarea id="n-body" rows="8"></textarea></label>
             <p class="err" id="n-err" hidden></p>
             <div class="row"><button type="submit" class="b" id="n-save">Post news</button><button type="button" class="b ghost" id="n-cancel">Cancel</button></div>
@@ -612,6 +614,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
               <label class="field" for="nt-title">Title<input type="text" id="nt-title" autocomplete="off"></label>
               <label class="field" for="nt-body">Text<textarea id="nt-body" rows="6"></textarea></label>
               <label class="field" for="nt-photo">Image (선택)<input type="file" id="nt-photo" accept="image/*"></label>
+              <p class="muted" style="font-size:13px;margin:-8px 0 0">복사한 그림은 이 양식 안에서 붙여넣어도(Ctrl+V) 첨부됩니다.</p>
+              <div class="c-prev" id="nt-preview" hidden></div>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-noimg" id="nt-noimg-row" hidden><input type="checkbox" id="nt-noimg"> 지금 들어 있는 이미지 지우기</label>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-public"><input type="checkbox" id="nt-public"> 로그인하지 않은 방문자에게도 보이기</label>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-pinned"><input type="checkbox" id="nt-pinned"> 맨 위에 고정</label>
@@ -1313,7 +1317,26 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (r.error) { toast('뉴스를 불러오지 못했습니다. ' + r.error.message); return; }
     S.news = r.data;
   }
-  function closeNewsForm() { nEditing = null; $('news-form').reset(); $('n-form-title').textContent = 'Write news'; $('n-save').textContent = 'Post news'; $('n-err').hidden = true; $('n-panel').hidden = true; }
+  // Lets a form take an image pasted from the clipboard. Returns get() for the pasted file and clear().
+  function pastedImage(formId, inputId, previewId) {
+    var held = null, form = $(formId), input = $(inputId), prev = $(previewId);
+    function show() {
+      prev.textContent = ''; prev.hidden = !held; if (!held) return;
+      var im = document.createElement('img'); im.src = URL.createObjectURL(held); im.alt = 'Pasted image'; prev.appendChild(im);
+      prev.appendChild(el('span', 'muted', '붙여넣은 그림이 첨부되었습니다.'));
+      prev.appendChild(btn('Remove', 'ghost', function () { held = null; show(); }));
+    }
+    form.addEventListener('paste', function (ev) {
+      var items = (ev.clipboardData && ev.clipboardData.items) || [];
+      for (var i = 0; i < items.length; i++) {
+        if (items[i].kind === 'file' && /^image\//.test(items[i].type)) { ev.preventDefault(); held = items[i].getAsFile(); input.value = ''; show(); return; }
+      }
+    });
+    input.addEventListener('change', function () { if (input.files && input.files[0]) { held = null; show(); } });
+    return { get: function () { return held; }, clear: function () { held = null; show(); } };
+  }
+  var newsPaste = pastedImage('news-form', 'n-photo', 'n-preview');
+  function closeNewsForm() { nEditing = null; newsPaste.clear(); $('news-form').reset(); $('n-form-title').textContent = 'Write news'; $('n-save').textContent = 'Post news'; $('n-err').hidden = true; $('n-panel').hidden = true; }
   $('n-open').addEventListener('click', function () { closeNewsForm(); $('n-panel').hidden = false; $('n-title').focus(); });
   $('n-cancel').addEventListener('click', closeNewsForm);
   function currentNewsId() { var m = (location.hash || '').match(/^#news-(\d+)$/); return m ? Number(m[1]) : null; }
@@ -1367,7 +1390,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   onSubmit('news-form', async function () {
     var err = $('n-err'); err.hidden = true;
-    var title = $('n-title').value.trim(), body = $('n-body').value.trim(), file = ($('n-photo').files || [])[0];
+    var title = $('n-title').value.trim(), body = $('n-body').value.trim(), file = ($('n-photo').files || [])[0] || newsPaste.get();
     var old = nEditing ? S.news.filter(function (x) { return x.id === nEditing; })[0] : null;
     if (!title) return fail(err, '기사 제목을 입력해 주세요.');
     if (!file && !(old && old.image_path)) return fail(err, '사진을 한 장 골라 주세요. 사진 없이는 올릴 수 없습니다.');
@@ -1587,7 +1610,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   var noticeImages = {};
   function blobToDataUrl(blob) { return new Promise(function (resolve, reject) { var fr = new FileReader(); fr.onload = function () { resolve(fr.result); }; fr.onerror = function () { reject(new Error('사진을 읽지 못했습니다.')); }; fr.readAsDataURL(blob); }); }
-  function resetNoticeForm() { ntEditing = null; $('notice-form').reset(); $('nt-mail').checked = true; $('nt-noimg-row').hidden = true; $('nt-form-title').textContent = 'Add notice'; $('nt-save').textContent = 'Add notice'; $('nt-cancel').hidden = true; $('nt-err').hidden = true; }
+  var noticePaste = pastedImage('notice-form', 'nt-photo', 'nt-preview');
+  function resetNoticeForm() { ntEditing = null; noticePaste.clear(); $('notice-form').reset(); $('nt-mail').checked = true; $('nt-noimg-row').hidden = true; $('nt-form-title').textContent = 'Add notice'; $('nt-save').textContent = 'Add notice'; $('nt-cancel').hidden = true; $('nt-err').hidden = true; }
   function renderNotices() {
     var sec = $('home-notices'), host = $('notice-list'); host.textContent = '';
     sec.hidden = !S.notices.length && !me();
@@ -1646,7 +1670,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     var err = $('nt-err'); err.hidden = true;
     var d = { title: $('nt-title').value.trim(), body: $('nt-body').value.trim(), is_public: $('nt-public').checked, pinned: $('nt-pinned').checked };
     if (!d.title) return fail(err, '제목을 입력해 주세요.');
-    var file = ($('nt-photo').files || [])[0];
+    var file = ($('nt-photo').files || [])[0] || noticePaste.get();
     if (file) { try { d.image = await blobToDataUrl(await resize(file, 1200)); } catch (e) { return fail(err, e.message); } }
     else if (ntEditing && $('nt-noimg').checked) d.image = '';
     if (ntEditing) delete noticeImages[ntEditing];
