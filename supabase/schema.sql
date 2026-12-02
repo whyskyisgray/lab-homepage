@@ -678,3 +678,17 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.my_post_ids() from public, anon;
 grant execute on function public.my_post_ids() to authenticated;
+
+-- 24. Protocols can be kept closed: members then see the title only -------------
+alter table public.protocols add column if not exists is_open boolean not null default false;
+drop policy if exists protocols_select on public.protocols;
+create policy protocols_select on public.protocols for select to authenticated
+  using (public.is_admin() or (public.is_approved() and is_open));
+
+create or replace function public.protocol_index()
+returns table (id bigint, category text, title text, sort int, is_open boolean)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.category, p.title, p.sort, p.is_open from public.protocols p where public.is_approved();
+$$;
+revoke all on function public.protocol_index() from public, anon;
+grant execute on function public.protocol_index() to authenticated;
