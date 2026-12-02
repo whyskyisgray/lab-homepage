@@ -281,6 +281,18 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .notice-item .nt-body { padding: 0 0 18px; color: #424245; max-width: 760px; }
 .notice-item .nt-body p:last-child { margin-bottom: 0; }
 
+.comments { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--gray-2); }
+.notice-item .comments { margin: 0 0 20px; max-width: 760px; }
+.comments .c-head { font-size: 14px; font-weight: 600; margin: 0 0 10px; }
+.comment { padding: 10px 0; border-bottom: 1px solid var(--gray-2); }
+.comment p { margin: 0; font-size: 15px; color: #424245; }
+.comment .c-meta { font-size: 13px; color: var(--gray-text); margin-bottom: 3px; }
+.comment .c-meta b { color: var(--ink); font-weight: 600; margin-right: 4px; }
+.comment .c-meta .b { padding: 1px 8px; font-size: 12px; }
+.comments .c-note { font-size: 14px; color: var(--gray-text); margin: 12px 0 0; }
+.c-form { display: flex; gap: 10px; align-items: flex-start; margin-top: 14px; }
+.c-form textarea { flex: 1; font: inherit; font-size: 15px; line-height: 1.5; padding: 9px 12px; border: 1px solid var(--gray-3); background: var(--white); color: var(--ink); resize: vertical; min-width: 0; }
+
 footer { background: var(--ink); color: var(--gray-1); padding: 48px 0 52px; font-size: 14px; }
 footer p { margin: 0 0 6px; }
 footer .dim { color: #a1a1a6; }
@@ -746,7 +758,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var ROLES = ['Professor', 'Research Professor', 'Postdoctoral Researcher', 'Ph.D. Student', 'Integrated M.S./Ph.D. Student', 'M.S. Student', 'Researcher', 'Intern'];
   var HEADINGS = { 'Research Professor': 'Research professors', 'Postdoctoral Researcher': 'Postdoctoral researchers', 'Ph.D. Student': 'Ph.D. students', 'Integrated M.S./Ph.D. Student': 'Integrated M.S./Ph.D. students', 'M.S. Student': 'M.S. students', 'Intern': 'Interns', 'Researcher': 'Researchers' };
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var S = { uid: null, email: '', accounts: [], supplies: [], settings: {}, members: [], photos: [], thumbs: {}, pubs: [], news: [], content: {}, notices: [] };
+  var S = { uid: null, email: '', accounts: [], supplies: [], settings: {}, members: [], photos: [], thumbs: {}, pubs: [], news: [], content: {}, notices: [], comments: [] };
 
   /* helpers */
   function $(id) { return document.getElementById(id); }
@@ -1321,6 +1333,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         }));
       }
       box.appendChild(foot); host.appendChild(box);
+      var cw = commentBlock('news', one.id, renderNews); cw.style.maxWidth = '860px'; host.appendChild(cw);
       return;
     }
     if (!S.news.length) host.appendChild(el('p', 'muted', 'No news yet.'));
@@ -1331,7 +1344,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var text = el('div', 'ntext');
       text.appendChild(el('h3', '', n.title));
       text.appendChild(el('p', 'excerpt', n.body.replace(/\s+/g, ' ').trim()));
-      text.appendChild(el('p', 'date', localDate(n.created_at)));
+      var cn = S.comments.filter(function (c) { return c.kind === 'news' && c.target_id === n.id; }).length;
+      text.appendChild(el('p', 'date', localDate(n.created_at) + (cn ? '  |  Comments ' + cn : '')));
       row.appendChild(pic); row.appendChild(text); host.appendChild(row);
     });
   }
@@ -1406,9 +1420,57 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     myLoadedFor = null; await loadMembers(); await refresh(); fail($('my-ok'), '저장했습니다. Members 페이지에 바로 반영됩니다.');
   });
 
+  /* comments on news and notices: anyone who can read the post reads them, approved members write */
+  var commentDrafts = {}, commentConfirm = null, openNotices = {};
+  async function loadComments() {
+    var r = await sb.from('comments').select('*').order('created_at');
+    if (r.error) { S.comments = []; return; }
+    S.comments = r.data;
+  }
+  function commentBlock(kind, id, rerender) {
+    var u = me(), key = kind + '-' + id, wrap = el('div', 'comments');
+    var list = S.comments.filter(function (c) { return c.kind === kind && c.target_id === id; });
+    wrap.appendChild(el('p', 'c-head', 'Comments' + (list.length ? ' (' + list.length + ')' : '')));
+    list.forEach(function (c) {
+      var row = el('div', 'comment'), meta = el('p', 'c-meta');
+      meta.appendChild(el('b', '', c.author_name || 'Member'));
+      meta.appendChild(document.createTextNode(' ' + localDate(c.created_at)));
+      if (u && (u.role === 'admin' || c.author === u.id)) {
+        meta.appendChild(document.createTextNode(' '));
+        meta.appendChild(btn(commentConfirm === c.id ? 'Confirm delete' : 'Delete', commentConfirm === c.id ? 'danger' : 'ghost', async function () {
+          if (commentConfirm !== c.id) { commentConfirm = c.id; rerender(); return; }
+          commentConfirm = null;
+          var r = await sb.from('comments').delete().eq('id', c.id);
+          if (r.error) toast('변경 내용이 저장되지 않았습니다. ' + r.error.message);
+          await loadComments(); rerender();
+        }));
+      }
+      row.appendChild(meta);
+      c.body.split(/\n/).forEach(function (line) { if (line.trim()) row.appendChild(el('p', '', line.trim())); });
+      wrap.appendChild(row);
+    });
+    if (!u) { wrap.appendChild(el('p', 'c-note', list.length ? 'Log in to write a comment.' : 'No comments yet. Log in to write one.')); return wrap; }
+    var form = el('form', 'c-form'), ta = document.createElement('textarea'), send = el('button', 'b sm', 'Comment');
+    ta.id = 'cm-' + key; ta.rows = 2; ta.maxLength = 2000; ta.setAttribute('aria-label', 'Write a comment'); ta.placeholder = '댓글을 입력하세요'; ta.value = commentDrafts[key] || '';
+    ta.addEventListener('input', function () { commentDrafts[key] = ta.value; });
+    send.type = 'submit';
+    form.addEventListener('submit', async function (ev) {
+      ev.preventDefault();
+      var text = ta.value.trim(); if (!text) { ta.focus(); return; }
+      send.disabled = true;
+      var r = await sb.from('comments').insert({ kind: kind, target_id: id, body: text, author_name: u.name });
+      send.disabled = false;
+      if (r.error) { toast('댓글이 저장되지 않았습니다. ' + r.error.message); return; }
+      commentDrafts[key] = ''; await loadComments(); rerender();
+    });
+    form.appendChild(ta); form.appendChild(send); wrap.appendChild(form);
+    return wrap;
+  }
+
   /* notices: written by administrators, listed on Home under About */
   var ntEditing = null, ntConfirm = null;
   async function loadNotices() {
+    await loadComments();
     var r = await sb.from('notices').select('id,title,body,is_public,pinned,created_at,has_image').order('created_at', { ascending: false });
     if (r.error) { S.notices = []; return; }
     S.notices = r.data.slice().sort(function (a, b) { return (b.pinned - a.pinned) || (a.created_at < b.created_at ? 1 : -1); });
@@ -1422,7 +1484,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (!S.notices.length) host.appendChild(el('p', 'muted', 'No notices yet.'));
     S.notices.forEach(function (n) {
       var d = el('details', 'notice-item'), sm = el('summary');
-      if (n.pinned) d.open = true;
+      if (n.pinned ? openNotices[n.id] !== false : openNotices[n.id]) d.open = true;
+      d.addEventListener('toggle', function () { openNotices[n.id] = d.open; });
       sm.appendChild(el('span', 'nt-title', (n.pinned ? '[Pinned] ' : '') + n.title));
       if (!n.is_public) sm.appendChild(el('span', 'tag', 'Members only'));
       sm.appendChild(el('span', 'nt-date', localDate(n.created_at)));
@@ -1437,10 +1500,10 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
           if (noticeImages[n.id] && !body.querySelector('img')) { var im = document.createElement('img'); im.src = noticeImages[n.id]; im.alt = n.title; im.style.cssText = 'display:block;max-width:100%;margin-top:14px'; body.appendChild(im); }
         };
         d.addEventListener('toggle', showImage);
-        if (n.pinned) setTimeout(showImage, 0);
+        if (d.open) setTimeout(showImage, 0);
         sm.insertBefore(el('span', 'tag', 'Image'), sm.lastChild);
       }
-      d.appendChild(body); host.appendChild(d);
+      d.appendChild(body); d.appendChild(commentBlock('notice', n.id, renderNotices)); host.appendChild(d);
     });
     var rows = $('notice-rows'); rows.textContent = '';
     if (!isAdmin()) return;
@@ -1494,7 +1557,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     var n = (location.hash || '').slice(1);
     if (!sb) return;
     if (n === 'publications') loadPublications().then(renderPublications);
-    if (n === 'news' || /^news-\d+$/.test(n)) { renderNews(); loadNews().then(renderNews); }
+    if (n === 'news' || /^news-\d+$/.test(n)) { renderNews(); Promise.all([loadNews(), loadComments()]).then(renderNews); }
     if (S.uid && ['supplies', 'calendar', 'profile', 'admin'].indexOf(n) >= 0) refresh();
     if (['professor', 'members', 'alumni'].indexOf(n) >= 0) loadMembers().then(renderAll);
   });

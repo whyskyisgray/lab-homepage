@@ -492,3 +492,48 @@ select cron.schedule(
   );
   $job$
 );
+
+-- 16. Comments on news and notices ---------------------------------------------
+create table if not exists public.comments (
+  id bigint generated always as identity primary key,
+  kind text not null check (kind in ('news', 'notice')),
+  target_id bigint not null,
+  body text not null check (length(trim(body)) > 0 and length(body) <= 2000),
+  author uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  author_name text not null default '',
+  created_at timestamptz not null default now()
+);
+create index if not exists comments_target on public.comments (kind, target_id, created_at);
+alter table public.comments enable row level security;
+grant select on public.comments to anon, authenticated;
+grant insert, delete on public.comments to authenticated;
+
+-- A comment is readable wherever its post is readable.
+drop policy if exists comments_select on public.comments;
+create policy comments_select on public.comments for select to anon, authenticated
+  using (
+    kind = 'news'
+    or public.is_approved()
+    or exists (select 1 from public.notices n where n.id = target_id and n.is_public)
+  );
+drop policy if exists comments_insert on public.comments;
+create policy comments_insert on public.comments for insert to authenticated
+  with check (public.is_approved() and author = auth.uid());
+drop policy if exists comments_delete on public.comments;
+create policy comments_delete on public.comments for delete to authenticated
+  using (public.is_admin() or author = auth.uid());
+
+create or replace function public.remove_comments_of_post()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  delete from public.comments where kind = tg_argv[0] and target_id = old.id;
+  return old;
+end;
+$$;
+revoke execute on function public.remove_comments_of_post() from public, anon, authenticated;
+drop trigger if exists news_remove_comments on public.news;
+create trigger news_remove_comments after delete on public.news
+  for each row execute function public.remove_comments_of_post('news');
+drop trigger if exists notices_remove_comments on public.notices;
+create trigger notices_remove_comments after delete on public.notices
+  for each row execute function public.remove_comments_of_post('notice');
