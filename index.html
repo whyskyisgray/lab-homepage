@@ -271,6 +271,27 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .news img { display: block; width: 100%; max-height: 560px; object-fit: cover; margin: 16px 0 18px; background: var(--gray-2); }
 .news .by { font-size: 13px; color: var(--gray-text); margin: 14px 0 0; }
 
+.act { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--gray-2); color: var(--ink); }
+.act:first-child { border-top: 1px solid var(--gray-2); }
+.act:hover { text-decoration: none; }
+.act:hover .act-text { color: var(--link); }
+.act .act-kind { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--gray-text); width: 76px; flex: none; }
+.act .act-text { flex: 1; min-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.act .act-date { color: var(--gray-text); font-size: 14px; font-variant-numeric: tabular-nums; }
+#pin-pop { position: fixed; right: 20px; top: 110px; z-index: 60; display: grid; gap: 12px; width: 300px; max-width: calc(100vw - 32px); max-height: calc(100vh - 130px); overflow: auto; }
+.pin-card { background: #fff; border: 1px solid var(--ink); box-shadow: 0 10px 30px rgba(0,0,0,.18); font-size: 14px; }
+.pin-card .pin-main { display: block; padding: 14px 16px 12px; color: var(--ink); cursor: pointer; }
+.pin-card .pin-main:hover { text-decoration: none; }
+.pin-card .pin-main:hover b { color: var(--link); }
+.pin-card .pin-label { display: block; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--gray-text); margin-bottom: 4px; }
+.pin-card b { display: block; font-weight: 600; font-size: 15px; line-height: 1.35; }
+.pin-card .pin-text { margin: 6px 0 0; color: #424245; font-size: 13px; line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pin-card img { display: block; width: 100%; max-height: 150px; object-fit: cover; margin-top: 10px; border: 1px solid var(--gray-2); }
+.pin-card .pin-more { display: block; margin-top: 8px; font-size: 12px; color: var(--link); }
+.pin-card .pin-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px 8px 16px; border-top: 1px solid var(--gray-2); background: var(--gray-1); font-size: 12px; }
+.pin-card .pin-foot label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.pin-card .pin-foot button { border: 0; background: none; font: inherit; cursor: pointer; padding: 4px 6px; color: var(--ink); }
+.pin-card .pin-foot button:hover { text-decoration: underline; }
 .notice-item { border-bottom: 1px solid var(--gray-2); }
 .notice-item:first-child { border-top: 1px solid var(--gray-2); }
 .notice-item summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 14px 0; cursor: pointer; list-style: none; }
@@ -357,6 +378,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       </div>
       <a href="#publications">Publications</a>
       <a href="#news">News</a>
+      <a href="#notices">Notice</a>
       <a href="#supplies" class="member-only" hidden>Supplies</a>
       <a href="#calendar" class="member-only" hidden>Calendar</a>
     </nav>
@@ -381,9 +403,19 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         <a class="btn" href="#research">Research areas <span aria-hidden="true">→</span></a>
       </div>
     </section>
-    <section class="sec" id="home-notices" style="padding-top:0" hidden>
+    <section class="sec" id="home-activity" style="padding-top:0" hidden>
       <div class="wrap">
-        <span class="label">Notice</span>
+        <span class="label">Recent activity</span>
+        <div id="activity-list" style="max-width:900px"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- NOTICE -->
+  <div class="page" data-page="notices">
+    <div class="banner sub"><div class="wrap"><p class="small">Plant Bioinformatics Lab.</p><h1>Notice</h1></div></div>
+    <section class="sec">
+      <div class="wrap">
         <div id="notice-list" style="max-width:900px"></div>
       </div>
     </section>
@@ -624,7 +656,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
               <div class="c-prev" id="nt-preview" hidden></div>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-noimg" id="nt-noimg-row" hidden><input type="checkbox" id="nt-noimg"> 지금 들어 있는 이미지 지우기</label>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-public"><input type="checkbox" id="nt-public"> 로그인하지 않은 방문자에게도 보이기</label>
-              <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-pinned"><input type="checkbox" id="nt-pinned"> 맨 위에 고정</label>
+              <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-pinned"><input type="checkbox" id="nt-pinned"> 맨 위에 고정 (Home에 작은 팝업으로도 뜹니다)</label>
               <label style="display:flex;gap:8px;align-items:center;font-size:14px" for="nt-mail"><input type="checkbox" id="nt-mail" checked> 승인된 구성원 모두에게 이메일로도 보내기</label>
               <p class="muted" style="font-size:13px;margin:0">공지는 Home의 About 아래에 나옵니다. 체크하지 않은 공지는 로그인한 구성원에게만 보입니다.</p>
               <p class="err" id="nt-err" hidden></p>
@@ -739,6 +771,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 
 <div class="toast" id="app-msg" role="status" hidden></div>
 
+<div id="pin-pop" hidden></div>
+
 <footer>
   <div class="wrap">
     <p id="ct-footer_org">College of Agriculture and Life Sciences, Kangwon National University</p>
@@ -755,6 +789,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   function show(noScroll) {
     var name = (location.hash || '#home').slice(1);
     if (/^news-\d+$/.test(name)) name = 'news';
+    if (/^notices-\d+$/.test(name)) name = 'notices';
     if (window.labGuard) name = window.labGuard(name);
     var found = false;
     pages.forEach(function (p) { if (p.dataset.page === name) found = true; });
@@ -1651,7 +1686,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     return wrap;
   }
 
-  /* notices: written by administrators, listed on Home under About */
+  /* notices: written by administrators, listed on the Notice page */
   var ntEditing = null, ntConfirm = null;
   async function loadNotices() {
     await loadComments();
@@ -1659,16 +1694,68 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (r.error) { S.notices = []; return; }
     S.notices = r.data.slice().sort(function (a, b) { return (b.pinned - a.pinned) || (a.created_at < b.created_at ? 1 : -1); });
   }
-  var noticeImages = {};
+  var noticeImages = {}, noticeJumped = null, pinClosed = {};
+  function currentNoticeId() { var m = (location.hash || '').match(/^#notices-(\d+)$/); return m ? Number(m[1]) : null; }
+  async function noticeImage(id) {
+    if (noticeImages[id] === undefined) { var q = await sb.from('notices').select('image').eq('id', id); noticeImages[id] = q.data && q.data[0] ? q.data[0].image : ''; }
+    return noticeImages[id];
+  }
+
+  /* home: the five most recent posts and comments */
+  function renderActivity() {
+    var sec = $('home-activity'), host = $('activity-list'), items = []; host.textContent = '';
+    S.news.forEach(function (n) { items.push({ at: n.created_at, kind: 'News', text: n.title, href: '#news-' + n.id }); });
+    S.notices.forEach(function (n) { items.push({ at: n.created_at, kind: 'Notice', text: n.title, href: '#notices-' + n.id }); });
+    S.comments.forEach(function (c) {
+      var list = c.kind === 'news' ? S.news : S.notices, post = list.filter(function (x) { return x.id === c.target_id; })[0];
+      if (!post) return;
+      items.push({ at: c.created_at, kind: c.parent_id ? 'Reply' : 'Comment', text: (c.author_name || 'Member') + ' on "' + post.title + '"', href: (c.kind === 'news' ? '#news-' : '#notices-') + post.id });
+    });
+    items.sort(function (a, b) { return a.at < b.at ? 1 : a.at > b.at ? -1 : 0; });
+    items = items.slice(0, 5);
+    sec.hidden = !items.length;
+    items.forEach(function (it) {
+      var a = el('a', 'act'); a.href = it.href;
+      a.appendChild(el('span', 'act-kind', it.kind));
+      a.appendChild(el('span', 'act-text', it.text));
+      if (isNew(it.at)) a.appendChild(newTag());
+      a.appendChild(el('span', 'act-date', localDate(it.at)));
+      host.appendChild(a);
+    });
+  }
+
+  /* pinned notices pop up on Home as small cards, which can be put away for three days */
+  function pinSnoozed(id) { try { return Number(localStorage.getItem('lab-pin-' + id) || 0) > Date.now(); } catch (e) { return false; } }
+  function renderPinned() {
+    var host = $('pin-pop'); host.textContent = '';
+    var onHome = !document.querySelector('.page.on') || document.querySelector('.page.on').dataset.page === 'home';
+    var list = onHome ? S.notices.filter(function (n) { return n.pinned && !pinClosed[n.id] && !pinSnoozed(n.id); }).slice(0, 3) : [];
+    host.hidden = !list.length;
+    list.forEach(function (n) {
+      var card = el('div', 'pin-card'), main = el('a', 'pin-main'); main.href = '#notices-' + n.id;
+      main.appendChild(el('span', 'pin-label', 'Notice'));
+      main.appendChild(el('b', '', n.title));
+      var text = (n.body || '').replace(/\s+/g, ' ').trim(); if (text) main.appendChild(el('p', 'pin-text', text));
+      if (n.has_image) noticeImage(n.id).then(function (src) { if (src && main.parentNode && !main.querySelector('img')) { var im = document.createElement('img'); im.src = src; im.alt = ''; main.insertBefore(im, main.lastChild); } });
+      main.appendChild(el('span', 'pin-more', 'Open in Notice →'));
+      main.addEventListener('click', function () { pinClosed[n.id] = true; });
+      var foot = el('div', 'pin-foot'), lab = el('label'), cb = document.createElement('input'); cb.type = 'checkbox';
+      lab.appendChild(cb); lab.appendChild(document.createTextNode('3일간 보지 않기'));
+      var close = el('button', '', '닫기 ✕'); close.type = 'button';
+      function shut() { if (cb.checked) { try { localStorage.setItem('lab-pin-' + n.id, String(Date.now() + 3 * 24 * 60 * 60 * 1000)); } catch (e) {} } pinClosed[n.id] = true; renderPinned(); }
+      close.addEventListener('click', shut); cb.addEventListener('change', function () { if (cb.checked) shut(); });
+      foot.appendChild(lab); foot.appendChild(close); card.appendChild(main); card.appendChild(foot); host.appendChild(card);
+    });
+  }
   function blobToDataUrl(blob) { return new Promise(function (resolve, reject) { var fr = new FileReader(); fr.onload = function () { resolve(fr.result); }; fr.onerror = function () { reject(new Error('사진을 읽지 못했습니다.')); }; fr.readAsDataURL(blob); }); }
   var noticePaste = pastedImage('notice-form', 'nt-photo', 'nt-preview');
   function resetNoticeForm() { ntEditing = null; noticePaste.clear(); $('notice-form').reset(); $('nt-mail').checked = true; $('nt-noimg-row').hidden = true; $('nt-form-title').textContent = 'Add notice'; $('nt-save').textContent = 'Add notice'; $('nt-cancel').hidden = true; $('nt-err').hidden = true; }
   function renderNotices() {
-    var sec = $('home-notices'), host = $('notice-list'); host.textContent = '';
-    sec.hidden = !S.notices.length && !me();
+    var host = $('notice-list'); host.textContent = '';
+    var want = currentNoticeId(); if (want != null && want !== noticeJumped) openNotices[want] = true;
     if (!S.notices.length) host.appendChild(el('p', 'muted', 'No notices yet.'));
     S.notices.forEach(function (n) {
-      var d = el('details', 'notice-item'), sm = el('summary');
+      var d = el('details', 'notice-item'), sm = el('summary'); d.id = 'notice-item-' + n.id;
       if (n.pinned ? openNotices[n.id] !== false : openNotices[n.id]) d.open = true;
       d.addEventListener('toggle', function () { openNotices[n.id] = d.open; });
       sm.appendChild(el('span', 'nt-title', (n.pinned ? '[Pinned] ' : '') + n.title));
@@ -1683,7 +1770,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       if (n.has_image) {
         var showImage = async function () {
           if (!d.open || body.querySelector('img')) return;
-          if (!noticeImages[n.id]) { var q = await sb.from('notices').select('image').eq('id', n.id); noticeImages[n.id] = q.data && q.data[0] ? q.data[0].image : ''; }
+          await noticeImage(n.id);
           if (noticeImages[n.id] && !body.querySelector('img')) { var im = document.createElement('img'); im.src = noticeImages[n.id]; im.alt = n.title; im.style.cssText = 'display:block;max-width:100%;margin-top:14px'; body.appendChild(im); }
         };
         d.addEventListener('toggle', showImage);
@@ -1693,6 +1780,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var lk = el('p', 'likeline'); lk.appendChild(likeWidget('notice', n.id, renderNotices)); body.appendChild(lk);
       d.appendChild(body); d.appendChild(commentBlock('notice', n.id, renderNotices)); host.appendChild(d);
     });
+    if (want != null && want !== noticeJumped) { var tgt = document.getElementById('notice-item-' + want); if (tgt) { noticeJumped = want; if (tgt.scrollIntoView) setTimeout(function () { tgt.scrollIntoView({ block: 'start' }); }, 0); } }
+    renderActivity(); renderPinned();
     var rows = $('notice-rows'); rows.textContent = '';
     if (!isAdmin()) return;
     S.notices.forEach(function (n) {
@@ -1746,6 +1835,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (!sb) return;
     if (n === 'publications') loadPublications().then(renderPublications);
     if (n === 'news' || /^news-\d+$/.test(n)) { renderNews(); Promise.all([loadNews(), loadComments()]).then(renderNews); }
+    if (n === 'notices' || /^notices-\d+$/.test(n)) { noticeJumped = null; renderNotices(); loadNotices().then(renderNotices); }
+    else { renderPinned(); if (n === '' || n === 'home') Promise.all([loadNews(), loadNotices()]).then(function () { renderNews(); renderNotices(); }); }
     if (S.uid && ['supplies', 'calendar', 'profile', 'admin'].indexOf(n) >= 0) refresh();
     if (['professor', 'members', 'alumni'].indexOf(n) >= 0) loadMembers().then(renderAll);
   });
