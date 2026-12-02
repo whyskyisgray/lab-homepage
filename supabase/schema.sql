@@ -632,3 +632,33 @@ create policy news_photo_insert on storage.objects for insert to authenticated
 drop policy if exists news_photo_delete on storage.objects;
 create policy news_photo_delete on storage.objects for delete to authenticated
   using (bucket_id = 'news' and (public.is_admin() or owner_id = auth.uid()::text or (storage.foldername(name))[1] = auth.uid()::text));
+
+-- 21. Reactions on comments -----------------------------------------------------
+create table if not exists public.reactions (
+  comment_id bigint not null references public.comments (id) on delete cascade,
+  user_id uuid not null default auth.uid() references public.profiles (id) on delete cascade,
+  emoji text not null check (emoji in ('👍', '❤️', '😂', '😮', '😢', '😡', '👎')),
+  created_at timestamptz not null default now(),
+  primary key (comment_id, user_id, emoji)
+);
+alter table public.reactions enable row level security;
+grant select, insert, delete on public.reactions to authenticated;
+
+drop policy if exists reactions_select on public.reactions;
+create policy reactions_select on public.reactions for select to authenticated
+  using (user_id = auth.uid());
+drop policy if exists reactions_insert on public.reactions;
+create policy reactions_insert on public.reactions for insert to authenticated
+  with check (public.is_approved() and user_id = auth.uid());
+drop policy if exists reactions_delete on public.reactions;
+create policy reactions_delete on public.reactions for delete to authenticated
+  using (user_id = auth.uid());
+
+create or replace function public.reaction_summary()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('comment_id', comment_id, 'emoji', emoji, 'n', n, 'mine', mine)), '[]'::jsonb)
+  from (select comment_id, emoji, count(*) as n, coalesce(bool_or(user_id = auth.uid()), false) as mine
+        from public.reactions group by comment_id, emoji) t;
+$$;
+revoke execute on function public.reaction_summary() from public;
+grant execute on function public.reaction_summary() to anon, authenticated;

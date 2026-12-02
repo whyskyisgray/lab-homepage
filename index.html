@@ -317,6 +317,14 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .c-img { display: block; max-width: min(360px, 100%); max-height: 360px; margin-top: 8px; border: 1px solid var(--gray-2); }
 .newtag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: #b3261e; border: 1px solid #b3261e; padding: 0 6px; line-height: 1.6; white-space: nowrap; vertical-align: middle; }
 .like { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; margin-left: 6px; }
+.reacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.react { font: inherit; font-size: 13px; line-height: 1.4; padding: 1px 8px; border: 1px solid var(--gray-3); background: var(--white); color: var(--ink); }
+button.react { cursor: pointer; }
+button.react:hover { background: var(--gray-1); }
+.react.on { border-color: var(--ink); background: var(--gray-1); font-weight: 600; }
+.react.add { color: var(--gray-text); }
+.react-pick { display: inline-flex; gap: 4px; padding-left: 6px; border-left: 1px solid var(--gray-3); }
+.react-pick .react { font-size: 17px; padding: 1px 6px; }
 .lv { font-size: 18px; line-height: 1; cursor: default; }
 .likebtn { font: inherit; font-size: 12px; font-weight: 500; padding: 2px 10px; border: 1px solid var(--gray-3); background: var(--white); color: var(--ink); cursor: pointer; }
 .likebtn:hover { background: var(--gray-1); }
@@ -1555,6 +1563,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   function isNew(iso) { return Date.now() - new Date(iso).getTime() < 2 * 24 * 60 * 60 * 1000; }
   function newTag() { return el('span', 'newtag', '🐣 NEW'); }
   async function loadLikes() {
+    await loadReactions();
     var r = await sb.rpc('like_summary');
     if (r.error || !r.data) return;
     likes.members = Number(r.data.members) || 0; likes.counts = {};
@@ -1564,6 +1573,45 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var m = await sb.from('likes').select('kind,target_id').eq('user_id', S.uid);
       (m.data || []).forEach(function (c) { likes.mine[c.kind + '-' + c.target_id] = true; });
     }
+  }
+  /* reactions on comments: seven emoji, each member can add or take back any of them */
+  var REACTIONS = [['👍', '좋아요'], ['❤️', '최고예요'], ['😂', '웃겨요'], ['😮', '놀라워요'], ['😢', '슬퍼요'], ['😡', '화나요'], ['👎', '싫어요']];
+  var reacts = {}, reactOpen = {};
+  async function loadReactions() {
+    var r = await sb.rpc('reaction_summary');
+    if (r.error || !r.data) return;
+    reacts = {};
+    r.data.forEach(function (x) { (reacts[x.comment_id] = reacts[x.comment_id] || {})[x.emoji] = { n: Number(x.n), mine: !!x.mine }; });
+  }
+  function reactionBar(c, rerender) {
+    var u = me(), have = reacts[c.id] || {}, bar = el('div', 'reacts');
+    async function flip(emoji) {
+      var mine = have[emoji] && have[emoji].mine;
+      var r = mine ? await sb.from('reactions').delete().eq('comment_id', c.id).eq('user_id', S.uid).eq('emoji', emoji) : await sb.from('reactions').insert({ comment_id: c.id, emoji: emoji });
+      if (r.error) toast('변경 내용이 저장되지 않았습니다. ' + r.error.message);
+      reactOpen[c.id] = false; await loadReactions(); rerender();
+    }
+    REACTIONS.forEach(function (pair) {
+      var st = have[pair[0]]; if (!st || !st.n) return;
+      var chip = el(u ? 'button' : 'span', 'react' + (st.mine ? ' on' : ''), pair[0] + ' ' + st.n); chip.title = pair[1];
+      if (u) { chip.type = 'button'; chip.setAttribute('aria-pressed', String(!!st.mine)); chip.addEventListener('click', function () { chip.disabled = true; flip(pair[0]); }); }
+      bar.appendChild(chip);
+    });
+    if (u) {
+      var add = el('button', 'react add', reactOpen[c.id] ? '✕' : '☺ +'); add.type = 'button'; add.title = '반응 남기기'; add.setAttribute('aria-label', 'Add a reaction');
+      add.addEventListener('click', function () { reactOpen[c.id] = !reactOpen[c.id]; rerender(); });
+      bar.appendChild(add);
+      if (reactOpen[c.id]) {
+        var pick = el('span', 'react-pick');
+        REACTIONS.forEach(function (pair) {
+          var b = el('button', 'react' + (have[pair[0]] && have[pair[0]].mine ? ' on' : ''), pair[0]); b.type = 'button'; b.title = pair[1]; b.setAttribute('aria-label', pair[1]);
+          b.addEventListener('click', function () { b.disabled = true; flip(pair[0]); });
+          pick.appendChild(b);
+        });
+        bar.appendChild(pick);
+      }
+    }
+    return bar;
   }
   function likeLevel(key) {
     var n = likes.counts[key] || 0;
@@ -1674,6 +1722,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     row.appendChild(meta);
     (c.body || '').split(/\n/).forEach(function (line) { if (line.trim()) row.appendChild(el('p', '', line.trim())); });
     if (c.has_image) { var holder = el('div'); holder.dataset.cimg = c.id; row.appendChild(holder); }
+    var rb = reactionBar(c, rerender); if (rb.childNodes.length) row.appendChild(rb);
     /* the seventh reply in a row gets a word from the professor */
     if (depth >= REPLY_MAX) row.appendChild(el('p', 'c-egg', '그만 놀고 연구해라 -이세현-'));
     return row;
