@@ -160,6 +160,15 @@ p { margin: 0 0 14px; text-wrap: pretty; }
 
 /* admin */
 .notice { background: var(--gray-1); border: 1px solid var(--gray-3); border-left: 3px solid var(--ink); padding: 12px 16px; font-size: 14px; margin: 0 0 36px; }
+.admin-stack { display: grid; gap: 36px; }
+.admin-stack .form { max-width: 560px; }
+.grip { cursor: grab; color: var(--gray-text); user-select: none; white-space: nowrap; }
+.grip button { border: 0; background: none; font: inherit; color: var(--gray-text); cursor: pointer; padding: 0 3px; }
+.grip button:hover { color: var(--ink); }
+tr.dragging { opacity: .4; }
+tr.drop-over td { box-shadow: inset 0 2px 0 var(--ink); }
+tr.group-row td { background: var(--gray-1); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--gray-text); padding-top: 8px; padding-bottom: 8px; }
+.del-warn { display: block; margin-top: 6px; font-size: 12px; color: #b3261e; white-space: normal; max-width: 320px; margin-left: auto; text-align: right; }
 .admin-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 48px; align-items: start; }
 .tbl-wrap { overflow-x: auto; }
 table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -739,15 +748,6 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
           </div>
         </div>
         <div class="block">
-          <span class="label">Accounts</span>
-          <div class="tbl-wrap">
-            <table class="tbl">
-              <thead><tr><th>Name</th><th>Email</th><th>Position</th><th>Role</th><th>Status</th><th></th></tr></thead>
-              <tbody id="acct-rows"></tbody>
-            </table>
-          </div>
-        </div>
-        <div class="block">
           <span class="label">Site text</span>
           <form class="form" id="content-form" novalidate style="max-width:900px">
             <p class="muted" style="font-size:13px;margin:0">공개 페이지에 나오는 문구입니다. 고친 뒤 Save를 누르면 바로 사이트에 반영됩니다.</p>
@@ -793,19 +793,23 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
             </form>
           </div>
         </div>
-        <span class="label">Member profiles on the public page</span>
-        <div class="admin-grid">
+        <span class="label">Members and accounts</span>
+        <p class="notice">가입 계정과 공개 페이지의 멤버 정보를 한곳에서 관리합니다. 맨 왼쪽 손잡이(⠿)를 마우스로 끌거나 화살표를 눌러 Members와 Alumni 페이지에 나오는 순서를 바꿉니다. Graduate를 누르면 Alumni로 넘어가고, 그 계정은 Supplies, Calendar, Protocols를 쓸 수 없으며 News에만 댓글을 달 수 있습니다.</p>
+        <div class="admin-stack">
           <div class="tbl-wrap">
             <table class="tbl">
-              <thead><tr><th>Photo</th><th>Name</th><th>Position</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th></th><th>Photo</th><th>Name</th><th>Position</th><th>Public page</th><th>Account</th><th></th></tr></thead>
               <tbody id="admin-rows"></tbody>
             </table>
+            <table hidden><tbody id="acct-rows"></tbody></table>
           </div>
           <form class="form" id="member-form" novalidate>
             <h3 id="form-title">Add member</h3>
+            <p class="muted" id="m-linked" style="font-size:13px;margin:0" hidden></p>
             <label class="field" for="m-name">Name<input type="text" id="m-name" autocomplete="off"></label>
+            <label class="field" for="m-name-ko">Korean name (선택)<input type="text" id="m-name-ko" autocomplete="off"></label>
             <label class="field" for="m-role">Position<select id="m-role"></select></label>
-            <label class="field" for="m-status">Status<select id="m-status"><option>Current</option><option>Alumni</option></select></label>
+            <label class="field" for="m-status" id="m-status-field">Status<select id="m-status"><option>Current</option><option>Alumni</option></select></label>
             <label class="field" for="m-topic">Research topic (선택)<input type="text" id="m-topic" autocomplete="off"></label>
             <label class="field" for="m-email">Email (선택)<input type="email" id="m-email" autocomplete="off"></label>
             <div class="field">
@@ -927,7 +931,9 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   function acct(id) { return S.accounts.filter(function (a) { return a.id === id; })[0] || null; }
   function me() { var a = acct(S.uid); return a && a.status === 'approved' ? a : null; }
   function isAdmin() { var u = me(); return !!u && u.role === 'admin'; }
-  function nameOf(id) { var a = acct(id); return a ? a.name : 'Unknown'; }
+  function nameOf(id) { var a = acct(id); return a ? a.name : (id ? 'Unknown' : 'Former member'); }
+  /* who may write a comment here: approved members anywhere, graduated members on news only */
+  function commenter(kind) { var a = acct(S.uid); if (!a) return null; if (a.status === 'approved') return a; return a.status === 'alumni' && kind === 'news' ? a : null; }
 
   window.labGuard = function (name) {
     if ((name === 'supplies' || name === 'calendar' || name === 'protocols' || name === 'profile') && !me()) return 'login';
@@ -937,9 +943,9 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 
   /* data */
   async function loadMembers() {
-    var r = await sb.from('members').select('*').order('id');
+    var r = await sb.from('members').select('*').order('sort').order('id');
     if (r.error) { toast('구성원 목록을 불러오지 못했습니다. ' + r.error.message); return; }
-    S.members = r.data.map(function (m) { return { id: m.id, account: m.account || null, name: m.name, name_ko: m.name_ko || '', role: m.position, status: m.status, topic: m.topic || '', email: m.email || '', photo: m.photo || '' }; });
+    S.members = r.data.map(function (m) { return { id: m.id, sort: m.sort || 0, account: m.account || null, name: m.name, name_ko: m.name_ko || '', role: m.position, status: m.status, topic: m.topic || '', email: m.email || '', photo: m.photo || '' }; });
   }
   async function loadPrivate() {
     S.accounts = []; S.supplies = []; S.settings = {}; S.photos = []; S.protocols = []; S.myPosts = {};
@@ -978,13 +984,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     else {
       var p = acct(S.uid);
       if (u) { box.appendChild(bellButton()); sep(); }
-      if (u) link(u.name, '#profile'); else box.appendChild(el('span', '', (p ? p.name : S.email) + (p && p.status === 'rejected' ? ' (declined)' : ' (waiting for approval)')));
+      if (u) link(u.name, '#profile'); else box.appendChild(el('span', '', (p ? p.name : S.email) + (p && p.status === 'rejected' ? ' (declined)' : p && p.status === 'alumni' ? ' (alumni)' : ' (waiting for approval)')));
       if (u && u.role === 'admin') { sep(); link('Admin', '#admin'); }
       sep();
       var out = el('button', '', 'Log out'); out.type = 'button';
       out.addEventListener('click', async function () { await sb.auth.signOut(); S.uid = null; S.notices = S.notices.filter(function (n) { return n.is_public; }); S.email = ''; S.accounts = []; S.supplies = []; S.settings = {}; S.photos = []; S.thumbs = {}; S.protocols = []; S.myPosts = {}; notifOpen = false; location.hash = '#home'; renderAll(); });
       box.appendChild(out);
-      if (!u) fail(info, p && p.status === 'rejected' ? '가입 요청이 거절되었습니다. 관리자에게 문의해 주세요.' : S.email + ' 계정으로 로그인했습니다. 관리자 승인을 기다리는 중입니다.');
+      if (!u) fail(info, p && p.status === 'alumni' ? '졸업생 계정으로 로그인했습니다. News 글에 댓글을 달 수 있습니다.' : p && p.status === 'rejected' ? '가입 요청이 거절되었습니다. 관리자에게 문의해 주세요.' : S.email + ' 계정으로 로그인했습니다. 관리자 승인을 기다리는 중입니다.');
     }
     document.querySelectorAll('.member-only').forEach(function (a) { a.hidden = !u; });
     document.querySelectorAll('.admin-only').forEach(function (a) { a.hidden = !(u && u.role === 'admin'); });
@@ -1028,6 +1034,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   function fullName(m) { return m.name + (m.name_ko && m.name_ko !== m.name ? ' (' + m.name_ko + ')' : ''); }
   function avatar(m) { var a = el('div', 'avatar'); fillAvatar(a, m); return a; }
+  function bySort(a, b) { return (a.sort - b.sort) || (a.id - b.id); }
   function byRoleThenName(a, b) { return ROLES.indexOf(a.role) - ROLES.indexOf(b.role) || a.name.localeCompare(b.name); }
   function personCard(m, former) {
     var c = el('div', 'person');
@@ -1052,42 +1059,150 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       else w.appendChild(el('p', 'muted', emptyText));
       sec.appendChild(w); target.appendChild(sec);
     }
-    grid(host, S.members.filter(function (m) { return m.role !== 'Professor' && m.status === 'Current'; }).sort(byRoleThenName), false, 'No members are listed yet.');
+    grid(host, S.members.filter(function (m) { return m.role !== 'Professor' && m.status === 'Current'; }).sort(bySort), false, 'No members are listed yet.');
     var ahost = $('alumni-groups'); ahost.textContent = '';
-    grid(ahost, S.members.filter(function (m) { return m.status === 'Alumni'; }).sort(byRoleThenName), true, 'No alumni are listed yet.');
+    grid(ahost, S.members.filter(function (m) { return m.status === 'Alumni'; }).sort(bySort), true, 'No alumni are listed yet.');
   }
 
   /* admin: member profiles */
-  var f = { name: $('m-name'), role: $('m-role'), status: $('m-status'), topic: $('m-topic'), email: $('m-email'), file: $('m-photo') };
-  var editing = null, photo = '', mConfirm = null;
+  var f = { name: $('m-name'), nameKo: $('m-name-ko'), role: $('m-role'), status: $('m-status'), topic: $('m-topic'), email: $('m-email'), file: $('m-photo') };
+  var editing = null, photo = '', mConfirm = null, delStep = {}, gradConfirm = null, dragId = null;
   ROLES.forEach(function (r) { f.role.appendChild(el('option', '', r)); });
   ROLES.slice(1).forEach(function (r) { $('u-position').appendChild(el('option', '', r)); }); $('u-position').value = 'Intern';
   function showPreview() { fillAvatar($('m-preview'), { name: f.name.value || '?', photo: photo }); }
   function resetMemberForm() {
-    editing = null; photo = ''; $('member-form').reset(); f.role.value = 'Ph.D. Student'; $('m-err').hidden = true;
-    $('form-title').textContent = 'Add member'; $('m-save').textContent = 'Add member'; $('m-cancel').hidden = true; showPreview();
+    editing = null; photo = ''; $('member-form').reset(); f.role.value = 'Ph.D. Student'; $('m-err').hidden = true; $('m-linked').hidden = true; $('m-status-field').hidden = false;
+    $('form-title').textContent = 'Add member without an account'; $('m-save').textContent = 'Add member'; $('m-cancel').hidden = true; showPreview();
   }
   function startEdit(m) {
-    editing = m.id; photo = m.photo || ''; f.name.value = m.name; f.role.value = m.role; f.status.value = m.status; f.topic.value = m.topic; f.email.value = m.email; f.file.value = '';
-    $('m-err').hidden = true; $('form-title').textContent = 'Edit member'; $('m-save').textContent = 'Save changes'; $('m-cancel').hidden = false; showPreview(); f.name.focus();
+    var a = m.account ? acct(m.account) : null;
+    editing = m.id; photo = m.photo || ''; f.name.value = m.name; f.nameKo.value = m.name_ko || ''; f.role.value = m.role; f.status.value = m.status; f.topic.value = m.topic; f.email.value = m.email; f.file.value = '';
+    $('m-status-field').hidden = !!a;
+    $('m-linked').hidden = !a; if (a) $('m-linked').textContent = '로그인 계정 ' + a.email + ' 과 연결된 멤버입니다. 이름과 직위를 바꾸면 계정 정보도 함께 바뀝니다. 아래 Email 칸은 공개 페이지에 보이는 주소입니다.';
+    $('m-err').hidden = true; $('form-title').textContent = 'Edit member'; $('m-save').textContent = 'Save changes'; $('m-cancel').hidden = false; showPreview();
+    if ($('member-form').scrollIntoView) $('member-form').scrollIntoView({ block: 'start' }); f.name.focus();
+  }
+  function adminMemberOrder() {
+    return S.members.filter(function (m) { return m.status === 'Current'; }).sort(bySort).concat(S.members.filter(function (m) { return m.status === 'Alumni'; }).sort(bySort));
+  }
+  function moveMember(id, beforeId) {
+    /* put one member in front of another, inside the same group, and store the whole order */
+    var list = adminMemberOrder(), m = list.filter(function (x) { return x.id === id; })[0]; if (!m || id === beforeId) return;
+    var rest = list.filter(function (x) { return x.id !== id; }), at = beforeId == null ? -1 : rest.map(function (x) { return x.id; }).indexOf(beforeId);
+    if (at < 0) { var last = -1; rest.forEach(function (x, i) { if (x.status === m.status) last = i; }); at = last + 1; }
+    rest.splice(at, 0, m);
+    var ids = rest.map(function (x) { return x.id; });
+    rest.forEach(function (x, i) { x.sort = (i + 1) * 10; });
+    renderMembers(); renderMemberAdmin();
+    actMembers(sb.rpc('set_member_order', { p_ids: ids }));
+  }
+  function statusTag(a) {
+    if (!a) return el('span', 'tag', 'No account');
+    var label = { approved: 'Approved', pending: 'Waiting', rejected: 'Declined', alumni: 'Alumni' }[a.status] || a.status;
+    return el('span', 'tag' + (a.status === 'approved' ? ' on' : a.status === 'pending' ? ' wait' : ''), label);
+  }
+  function deleteButton(key, label, run, warnText) {
+    /* asks twice before anything is removed */
+    var step = delStep[key] || 0, box = document.createDocumentFragment();
+    box.appendChild(btn(step === 0 ? label : step === 1 ? '정말 삭제할까요?' : '마지막 확인, 삭제합니다', step ? 'danger' : 'ghost', function () {
+      if (step < 2) { var keep = step + 1; delStep = {}; delStep[key] = keep; renderMemberAdmin(); return; }
+      delStep = {}; run();
+    }));
+    if (step) {
+      box.appendChild(document.createTextNode(' '));
+      box.appendChild(btn('Cancel', 'ghost', function () { delStep = {}; renderMemberAdmin(); }));
+      box.appendChild(el('span', 'del-warn', (step === 1 ? '첫 번째 확인. ' : '두 번째 확인. ') + warnText));
+    }
+    return box;
+  }
+  function accountCell(tr, a) {
+    var c = cell(tr, '');
+    if (a) { c.appendChild(document.createTextNode(a.email + ' ')); c.appendChild(document.createElement('br')); }
+    c.appendChild(statusTag(a));
+    if (a && a.role === 'admin') { c.appendChild(document.createTextNode(' ')); c.appendChild(el('span', 'tag', 'Administrator')); }
+    return c;
+  }
+  function accountActions(acts, a, m) {
+    function set(patch) { return function () { act(sb.from('profiles').update(patch).eq('id', a.id)); }; }
+    function gap() { acts.appendChild(document.createTextNode(' ')); }
+    if (a.status === 'pending' || a.status === 'rejected') { acts.appendChild(btn('Approve', '', set({ status: 'approved' }))); gap(); }
+    if (a.status === 'pending') { acts.appendChild(btn('Decline', 'ghost', set({ status: 'rejected' }))); gap(); }
+    if (a.id === S.uid) return;
+    if (a.status === 'approved') {
+      acts.appendChild(btn(a.role === 'admin' ? 'Make member' : 'Make administrator', 'ghost', set({ role: a.role === 'admin' ? 'member' : 'admin' }))); gap();
+      acts.appendChild(btn(gradConfirm === a.id ? 'Confirm graduate' : 'Graduate', gradConfirm === a.id ? 'danger' : 'ghost', function () {
+        if (gradConfirm !== a.id) { gradConfirm = a.id; renderMemberAdmin(); return; }
+        gradConfirm = null; act(sb.from('profiles').update({ status: 'alumni', role: 'member' }).eq('id', a.id));
+      })); gap();
+    }
+    if (a.status === 'alumni') { acts.appendChild(btn('Back to current member', 'ghost', set({ status: 'approved' }))); gap(); }
+    acts.appendChild(deleteButton('a:' + a.id, 'Delete account', async function () {
+      if (m && editing === m.id) resetMemberForm();
+      var r = await sb.rpc('admin_delete_account', { p_id: a.id });
+      if (r.error) toast('계정이 삭제되지 않았습니다. ' + r.error.message);
+      await loadMembers(); await refresh();
+    }, a.name + ' 계정을 지우면 이 사람은 다시 로그인할 수 없고 되돌릴 수 없습니다. ' + (m && m.status === 'Alumni' ? 'Alumni 목록에는 계속 남습니다. ' : m ? 'Members 목록에서도 빠집니다. ' : '') + '쓴 글, 댓글, 물품 신청 기록은 남습니다.'));
   }
   function renderMemberAdmin() {
     var rows = $('admin-rows'); rows.textContent = '';
     if (!isAdmin()) return;
-    S.members.slice().sort(function (a, b) { return (a.status === 'Alumni') - (b.status === 'Alumni') || byRoleThenName(a, b); }).forEach(function (m) {
-      var tr = el('tr');
-      cell(tr, '').appendChild(avatar(m)); cell(tr, m.name); cell(tr, m.role); cell(tr, m.status);
-      var acts = cell(tr, '', 'acts');
-      acts.appendChild(btn('Edit', 'ghost', function () { startEdit(m); }));
-      acts.appendChild(document.createTextNode(' '));
-      acts.appendChild(btn(mConfirm === m.id ? 'Confirm delete' : 'Delete', mConfirm === m.id ? 'danger' : 'ghost', async function () {
-        if (mConfirm !== m.id) { mConfirm = m.id; renderMemberAdmin(); return; }
-        mConfirm = null; if (editing === m.id) resetMemberForm();
-        await actMembers(sb.from('members').delete().eq('id', m.id));
-      }));
-      rows.appendChild(tr);
+    function group(text) { var tr = el('tr', 'group-row'), td = el('td', '', text); td.colSpan = 7; tr.appendChild(td); rows.appendChild(tr); }
+    var linked = {}; S.members.forEach(function (m) { if (m.account) linked[m.account] = true; });
+    var loose = S.accounts.filter(function (a) { return !linked[a.id]; });
+    function looseRows(list) {
+      list.forEach(function (a) {
+        var tr = el('tr'); cell(tr, ''); cell(tr, '').appendChild(avatar({ name: a.name, photo: '' }));
+        cell(tr, a.name + (a.name_ko && a.name_ko !== a.name ? ' (' + a.name_ko + ')' : '')); cell(tr, a.position || ''); cell(tr, 'Not listed'); accountCell(tr, a);
+        accountActions(cell(tr, '', 'acts'), a, null); rows.appendChild(tr);
+      });
+    }
+    var waiting = loose.filter(function (a) { return a.status === 'pending'; });
+    if (waiting.length) { group('Waiting for approval (' + waiting.length + ')'); looseRows(waiting); }
+    var order = adminMemberOrder();
+    ['Current', 'Alumni'].forEach(function (st) {
+      var list = order.filter(function (m) { return m.status === st; });
+      if (!list.length) return;
+      group(st === 'Current' ? 'Current members (' + list.length + ')' : 'Alumni (' + list.length + ')');
+      list.forEach(function (m, i) {
+        var tr = el('tr'), a = m.account ? acct(m.account) : null; tr.dataset.mid = m.id;
+        var grip = cell(tr, '', 'grip'); grip.appendChild(document.createTextNode('⠿ ')); grip.title = '끌어서 순서 바꾸기';
+        var up = el('button', '', '▲'), down = el('button', '', '▼'); up.type = down.type = 'button';
+        up.setAttribute('aria-label', 'Move ' + m.name + ' up'); down.setAttribute('aria-label', 'Move ' + m.name + ' down');
+        up.disabled = i === 0; down.disabled = i === list.length - 1;
+        up.addEventListener('click', function () { moveMember(m.id, list[i - 1].id); });
+        down.addEventListener('click', function () { moveMember(m.id, list[i + 2] ? list[i + 2].id : null); });
+        grip.appendChild(up); grip.appendChild(down);
+        tr.draggable = true;
+        tr.addEventListener('dragstart', function (ev) { dragId = m.id; tr.classList.add('dragging'); try { ev.dataTransfer.effectAllowed = 'move'; ev.dataTransfer.setData('text/plain', String(m.id)); } catch (e) {} });
+        tr.addEventListener('dragend', function () { dragId = null; renderMemberAdmin(); });
+        tr.addEventListener('dragover', function (ev) {
+          var src = S.members.filter(function (x) { return x.id === dragId; })[0];
+          if (!src || src.status !== m.status || src.id === m.id) return;
+          ev.preventDefault(); tr.classList.add('drop-over');
+        });
+        tr.addEventListener('dragleave', function () { tr.classList.remove('drop-over'); });
+        tr.addEventListener('drop', function (ev) {
+          var src = S.members.filter(function (x) { return x.id === dragId; })[0];
+          if (!src || src.status !== m.status || src.id === m.id) return;
+          ev.preventDefault(); var from = list.map(function (x) { return x.id; }).indexOf(src.id), id = src.id; dragId = null;
+          /* dropping on a row below moves the member after it, on a row above moves it before */
+          moveMember(id, from < i ? (list[i + 1] ? list[i + 1].id : null) : m.id);
+        });
+        cell(tr, '').appendChild(avatar(m)); cell(tr, fullName(m)); cell(tr, m.role); cell(tr, m.status); accountCell(tr, a);
+        var acts = cell(tr, '', 'acts');
+        acts.appendChild(btn('Edit', 'ghost', function () { startEdit(m); })); acts.appendChild(document.createTextNode(' '));
+        if (a) accountActions(acts, a, m);
+        else {
+          acts.appendChild(btn(m.status === 'Current' ? 'Graduate' : 'Back to current member', 'ghost', function () { actMembers(sb.from('members').update({ status: m.status === 'Current' ? 'Alumni' : 'Current' }).eq('id', m.id)); }));
+          acts.appendChild(document.createTextNode(' '));
+          acts.appendChild(deleteButton('m:' + m.id, 'Delete', async function () { if (editing === m.id) resetMemberForm(); await actMembers(sb.from('members').delete().eq('id', m.id)); }, m.name + ' 님을 공개 페이지에서 지웁니다. 되돌릴 수 없습니다.'));
+        }
+        rows.appendChild(tr);
+      });
     });
-    if (!S.members.length) emptyRow(rows, 5, 'No member profiles yet.');
+    var others = loose.filter(function (a) { return a.status !== 'pending'; });
+    if (others.length) { group('Accounts not on the public page (' + others.length + ')'); looseRows(others); }
+    if (!S.members.length && !loose.length) emptyRow(rows, 7, 'No members yet.');
   }
   f.name.addEventListener('input', showPreview);
   f.file.addEventListener('change', function () {
@@ -1110,8 +1225,12 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   onSubmit('member-form', async function () {
     var name = f.name.value.trim();
     if (!name) { fail($('m-err'), '이름을 입력해 주세요.'); f.name.focus(); return; }
-    var data = { name: name, position: f.role.value, status: f.status.value, topic: f.topic.value.trim(), email: f.email.value.trim(), photo: photo };
+    var cur = editing ? S.members.filter(function (x) { return x.id === editing; })[0] : null, linkedAcct = cur && cur.account ? acct(cur.account) : null;
+    var data = { name: name, name_ko: f.nameKo.value.trim(), position: f.role.value, topic: f.topic.value.trim(), email: f.email.value.trim(), photo: photo };
+    if (!linkedAcct) data.status = f.status.value;
+    if (!editing) data.sort = S.members.reduce(function (mx, x) { return Math.max(mx, x.sort); }, 0) + 10;
     var saved = await actMembers(editing ? sb.from('members').update(data).eq('id', editing) : sb.from('members').insert(data));
+    if (saved && linkedAcct) { var r = await sb.from('profiles').update({ name: data.name, name_ko: data.name_ko, position: data.position }).eq('id', linkedAcct.id); if (r.error) toast('계정 정보가 저장되지 않았습니다. ' + r.error.message); await refresh(); }
     if (saved) resetMemberForm();
   });
 
@@ -1241,45 +1360,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 
   /* admin: accounts */
   var aEditing = null;
-  function renderAdmin() {
-    var rows = $('acct-rows'); rows.textContent = '';
-    if (!isAdmin()) return;
-    var order = { pending: 0, approved: 1, rejected: 2 };
-    S.accounts.slice().sort(function (a, b) { return order[a.status] - order[b.status] || a.name.localeCompare(b.name); }).forEach(function (a) {
-      var tr = el('tr');
-      if (aEditing === a.id) {
-        var ni = document.createElement('input'); ni.type = 'text'; ni.id = 'ae-name'; ni.value = a.name; ni.setAttribute('aria-label', 'Name'); ni.style.cssText = 'font:inherit;padding:6px 8px;border:1px solid var(--gray-3);width:100%;min-width:120px';
-        var ps = document.createElement('select'); ps.id = 'ae-position'; ps.setAttribute('aria-label', 'Position'); ps.style.cssText = 'font:inherit;padding:6px 8px;border:1px solid var(--gray-3);background:var(--white)';
-        ROLES.forEach(function (r) { ps.appendChild(el('option', '', r)); }); if (ROLES.indexOf(a.position) >= 0) ps.value = a.position; else ps.value = 'Intern';
-        var ki = document.createElement('input'); ki.type = 'text'; ki.id = 'ae-name-ko'; ki.value = a.name_ko || ''; ki.placeholder = '한국어 이름'; ki.setAttribute('aria-label', 'Name in Korean'); ki.style.cssText = ni.style.cssText + ';margin-top:6px';
-        var nc = cell(tr, ''); nc.appendChild(ni); nc.appendChild(ki); cell(tr, a.email); cell(tr, '').appendChild(ps);
-      } else { cell(tr, a.name + (a.name_ko && a.name_ko !== a.name ? ' (' + a.name_ko + ')' : '')); cell(tr, a.email); cell(tr, a.position || ''); }
-      cell(tr, a.role === 'admin' ? 'Administrator' : 'Member');
-      cell(tr, '').appendChild(el('span', 'tag' + (a.status === 'approved' ? ' on' : a.status === 'pending' ? ' wait' : ''), a.status === 'approved' ? 'Approved' : a.status === 'pending' ? 'Waiting' : 'Declined'));
-      var acts = cell(tr, '', 'acts');
-      if (aEditing === a.id) {
-        acts.appendChild(btn('Save', '', function () {
-          var name = $('ae-name').value.trim(); if (!name) { toast('이름을 입력해 주세요.'); return; }
-          var patch = { name: name, name_ko: $('ae-name-ko').value.trim(), position: $('ae-position').value }; aEditing = null;
-          act(sb.from('profiles').update(patch).eq('id', a.id));
-        }));
-        acts.appendChild(document.createTextNode(' '));
-        acts.appendChild(btn('Cancel', 'ghost', function () { aEditing = null; renderAdmin(); }));
-        rows.appendChild(tr); return;
-      }
-      acts.appendChild(btn('Edit', 'ghost', function () { aEditing = a.id; renderAdmin(); }));
-      acts.appendChild(document.createTextNode(' '));
-      function set(patch) { return function () { act(sb.from('profiles').update(patch).eq('id', a.id)); }; }
-      if (a.status !== 'approved') acts.appendChild(btn('Approve', '', set({ status: 'approved' })));
-      if (a.status === 'pending') { acts.appendChild(document.createTextNode(' ')); acts.appendChild(btn('Decline', 'ghost', set({ status: 'rejected' }))); }
-      if (a.status === 'approved' && a.id !== S.uid) {
-        acts.appendChild(btn(a.role === 'admin' ? 'Make member' : 'Make administrator', 'ghost', set({ role: a.role === 'admin' ? 'member' : 'admin' })));
-        acts.appendChild(document.createTextNode(' '));
-        acts.appendChild(btn('Block', 'ghost', set({ status: 'rejected' })));
-      }
-      rows.appendChild(tr);
-    });
-  }
+  function renderAdmin() { /* accounts are managed in renderMemberAdmin together with member profiles */ }
 
 
   /* site text: defaults live here, the administrator's edits live in the database */
@@ -1657,7 +1738,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var reactOpen = {};
   function isReaction(text) { var t = (text || '').trim(); return REACTIONS.some(function (p) { return p[0] === t; }); }
   function reactionBar(c, kind, id, rerender) {
-    var u = me(), bar = el('span', 'reacts');
+    var u = commenter(kind), bar = el('span', 'reacts');
     var add = el('button', 'b ghost', reactOpen[c.id] ? 'Close' : '☺ React'); add.type = 'button'; add.title = '이모지로 반응하기. 내 이름으로 답글이 달립니다.';
     add.addEventListener('click', function () { reactOpen[c.id] = !reactOpen[c.id]; rerender(); });
     bar.appendChild(add);
@@ -1722,7 +1803,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     });
   }
   function commentForm(kind, id, parentId, rerender) {
-    var u = me(), key = kind + '-' + id + (parentId ? '-r' + parentId : '');
+    var u = commenter(kind), key = kind + '-' + id + (parentId ? '-r' + parentId : '');
     var form = el('form', 'c-form'), ta = document.createElement('textarea'), bar = el('div', 'c-bar'), prev = el('span', 'c-prev');
     var pick = document.createElement('input'), add = el('button', 'b ghost sm', 'Image'), send = el('button', 'b sm', parentId ? 'Reply' : 'Comment');
     ta.id = 'cm-' + key; ta.rows = 2; ta.maxLength = 2000; ta.setAttribute('aria-label', parentId ? 'Write a reply' : 'Write a comment');
@@ -1767,7 +1848,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   var REPLY_MAX = 7;
   function commentRow(c, kind, id, rerender, depth) {
-    var u = me(), row = el('div', 'comment' + (depth ? ' reply' : '') + (depth >= REPLY_MAX ? ' deep' : '')), meta = el('p', 'c-meta');
+    var u = commenter(kind), row = el('div', 'comment' + (depth ? ' reply' : '') + (depth >= REPLY_MAX ? ' deep' : '')), meta = el('p', 'c-meta');
     if (depth) row.style.marginLeft = (depth * 24) + 'px';
     meta.appendChild(el('b', '', c.author_name || 'Member'));
     meta.appendChild(document.createTextNode(' ' + localDate(c.created_at) + ' '));
@@ -1792,7 +1873,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     return row;
   }
   function commentBlock(kind, id, rerender) {
-    var u = me(), wrap = el('div', 'comments');
+    var u = commenter(kind), wrap = el('div', 'comments');
     var list = S.comments.filter(function (c) { return c.kind === kind && c.target_id === id; });
     wrap.appendChild(el('p', 'c-head', 'Comments' + (list.length ? ' (' + list.length + ')' : '')));
     (function walk(parent, depth) {

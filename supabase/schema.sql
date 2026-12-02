@@ -692,3 +692,89 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.protocol_index() from public, anon;
 grant execute on function public.protocol_index() to authenticated;
+
+-- 25. Member order, graduation and account deletion ----------------------------
+alter table public.members add column if not exists sort int not null default 0;
+
+create or replace function public.set_member_order(p_ids bigint[])
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only administrators can do this.'; end if;
+  update public.members m set sort = t.ord * 10
+  from unnest(p_ids) with ordinality as t(id, ord) where m.id = t.id;
+end;
+$$;
+revoke all on function public.set_member_order(bigint[]) from public, anon;
+grant execute on function public.set_member_order(bigint[]) to authenticated;
+
+-- graduated members keep their login, lose member-only access, and may comment on news only
+alter table public.profiles drop constraint if exists profiles_status_check;
+alter table public.profiles add constraint profiles_status_check check (status in ('pending', 'approved', 'rejected', 'alumni'));
+
+create or replace function public.is_alumni()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and status = 'alumni');
+$$;
+revoke all on function public.is_alumni() from public;
+grant execute on function public.is_alumni() to anon, authenticated;
+
+drop policy if exists comments_insert on public.comments;
+create policy comments_insert on public.comments for insert to authenticated
+  with check ((public.is_approved() or (public.is_alumni() and kind = 'news')) and author = auth.uid());
+
+create or replace function public.sync_member_from_profile()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'approved' then
+    if exists (select 1 from public.members where account = new.id) then
+      if tg_op = 'UPDATE' and (new.name is distinct from old.name or new.name_ko is distinct from old.name_ko or new.position is distinct from old.position) then
+        update public.members
+          set name = new.name,
+              name_ko = new.name_ko,
+              position = case when new.position <> '' then new.position else position end
+          where account = new.id;
+      end if;
+      if tg_op = 'UPDATE' and old.status = 'alumni' then
+        update public.members set status = 'Current' where account = new.id;
+      end if;
+    else
+      update public.members set account = new.id
+        where id = (select id from public.members where account is null and email <> '' and lower(email) = lower(new.email) order by id limit 1);
+      if not found then
+        insert into public.members (name, name_ko, position, status, account, sort)
+        values (new.name, new.name_ko, case when new.position <> '' then new.position else 'Intern' end, 'Current', new.id,
+                (select coalesce(max(sort), 0) + 10 from public.members));
+      end if;
+    end if;
+  elsif new.status = 'alumni' then
+    update public.members
+      set status = 'Alumni', name = new.name, name_ko = new.name_ko,
+          position = case when new.position <> '' then new.position else position end
+      where account = new.id;
+  end if;
+  return new;
+end;
+$$;
+
+-- deleting an account keeps what the person wrote and requested
+alter table public.comments alter column author drop not null;
+alter table public.comments drop constraint if exists comments_author_fkey;
+alter table public.comments add constraint comments_author_fkey foreign key (author) references public.profiles (id) on delete set null;
+alter table public.news alter column author drop not null;
+alter table public.news drop constraint if exists news_author_fkey;
+alter table public.news add constraint news_author_fkey foreign key (author) references public.profiles (id) on delete set null;
+alter table public.supplies alter column requester drop not null;
+alter table public.supplies drop constraint if exists supplies_requester_fkey;
+alter table public.supplies add constraint supplies_requester_fkey foreign key (requester) references public.profiles (id) on delete set null;
+
+create or replace function public.admin_delete_account(p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Only administrators can do this.'; end if;
+  if p_id = auth.uid() then raise exception 'You cannot delete your own account.'; end if;
+  delete from public.members where account = p_id and status = 'Current';
+  delete from auth.users where id = p_id;
+end;
+$$;
+revoke all on function public.admin_delete_account(uuid) from public, anon;
+grant execute on function public.admin_delete_account(uuid) to authenticated;
