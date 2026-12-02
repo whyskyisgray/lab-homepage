@@ -310,7 +310,10 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .comment .c-meta { font-size: 13px; color: var(--gray-text); margin-bottom: 3px; }
 .comment .c-meta b { color: var(--ink); font-weight: 600; margin-right: 4px; }
 .comment .c-meta .b { padding: 1px 8px; font-size: 12px; margin-left: 6px; }
-.comment.reply, .c-form.reply { margin-left: 28px; padding-left: 14px; border-left: 2px solid var(--gray-2); }
+.comment.reply, .c-form.reply { margin-left: 24px; padding-left: 14px; border-left: 2px solid var(--gray-2); }
+.comment.deep p:not(.c-meta):not(.c-egg) { color: #a1a1a6; }
+.comment.deep img { opacity: .5; }
+.comment p.c-egg { color: var(--ink); font-weight: 700; margin-top: 4px; }
 .c-img { display: block; max-width: min(360px, 100%); max-height: 360px; margin-top: 8px; border: 1px solid var(--gray-2); }
 .newtag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; color: #b3261e; border: 1px solid #b3261e; padding: 0 6px; line-height: 1.6; white-space: nowrap; vertical-align: middle; }
 .like { display: inline-flex; align-items: center; gap: 8px; vertical-align: middle; margin-left: 6px; }
@@ -1650,13 +1653,15 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     form.appendChild(ta); form.appendChild(bar); showPrev();
     return form;
   }
-  function commentRow(c, kind, id, rerender, isReply) {
-    var u = me(), row = el('div', 'comment' + (isReply ? ' reply' : '')), meta = el('p', 'c-meta');
+  var REPLY_MAX = 7;
+  function commentRow(c, kind, id, rerender, depth) {
+    var u = me(), row = el('div', 'comment' + (depth ? ' reply' : '') + (depth >= REPLY_MAX ? ' deep' : '')), meta = el('p', 'c-meta');
+    if (depth) row.style.marginLeft = (depth * 24) + 'px';
     meta.appendChild(el('b', '', c.author_name || 'Member'));
     meta.appendChild(document.createTextNode(' ' + localDate(c.created_at) + ' '));
     if (isNew(c.created_at)) meta.appendChild(newTag());
     meta.appendChild(likeWidget('comment', c.id, rerender));
-    if (u && !isReply) meta.appendChild(btn(replyOpen[c.id] ? 'Cancel reply' : 'Reply', 'ghost', function () { replyOpen[c.id] = !replyOpen[c.id]; rerender(); }));
+    if (u && depth < REPLY_MAX) meta.appendChild(btn(replyOpen[c.id] ? 'Cancel reply' : 'Reply', 'ghost', function () { replyOpen[c.id] = !replyOpen[c.id]; rerender(); }));
     if (u && (u.role === 'admin' || c.author === u.id)) {
       meta.appendChild(btn(commentConfirm === c.id ? 'Confirm delete' : 'Delete', commentConfirm === c.id ? 'danger' : 'ghost', async function () {
         if (commentConfirm !== c.id) { commentConfirm = c.id; rerender(); return; }
@@ -1669,17 +1674,22 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     row.appendChild(meta);
     (c.body || '').split(/\n/).forEach(function (line) { if (line.trim()) row.appendChild(el('p', '', line.trim())); });
     if (c.has_image) { var holder = el('div'); holder.dataset.cimg = c.id; row.appendChild(holder); }
+    /* the seventh reply in a row gets a word from the professor */
+    if (depth >= REPLY_MAX) row.appendChild(el('p', 'c-egg', '그만 놀고 연구해라 -이세현-'));
     return row;
   }
   function commentBlock(kind, id, rerender) {
     var u = me(), wrap = el('div', 'comments');
     var list = S.comments.filter(function (c) { return c.kind === kind && c.target_id === id; });
     wrap.appendChild(el('p', 'c-head', 'Comments' + (list.length ? ' (' + list.length + ')' : '')));
-    list.filter(function (c) { return !c.parent_id; }).forEach(function (c) {
-      wrap.appendChild(commentRow(c, kind, id, rerender, false));
-      list.filter(function (x) { return x.parent_id === c.id; }).forEach(function (x) { wrap.appendChild(commentRow(x, kind, id, rerender, true)); });
-      if (u && replyOpen[c.id]) { var rf = commentForm(kind, id, c.id, rerender); rf.classList.add('reply'); wrap.appendChild(rf); }
-    });
+    (function walk(parent, depth) {
+      list.filter(function (c) { return parent == null ? !c.parent_id : c.parent_id === parent; }).forEach(function (c) {
+        var d = Math.min(depth, REPLY_MAX);
+        wrap.appendChild(commentRow(c, kind, id, rerender, d));
+        if (u && d < REPLY_MAX && replyOpen[c.id]) { var rf = commentForm(kind, id, c.id, rerender); rf.classList.add('reply'); rf.style.marginLeft = ((d + 1) * 24) + 'px'; wrap.appendChild(rf); }
+        walk(c.id, depth + 1);
+      });
+    })(null, 0);
     if (!u) wrap.appendChild(el('p', 'c-note', list.length ? 'Log in to write a comment.' : 'No comments yet. Log in to write one.'));
     else wrap.appendChild(commentForm(kind, id, null, rerender));
     fillCommentImages(wrap);
