@@ -1438,7 +1438,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 
   /* comments, replies, likes and NEW marks on news and notices */
   var commentDrafts = {}, commentDraftImages = {}, commentImages = {}, commentConfirm = null, openNotices = {}, replyOpen = {};
-  var LEVELS = ['🌰', '🌱', '🌿', '🪴', '🌳', '🍎'];
+  var LEVELS = ['🌰', '🌱', '🌿', '🪴', '🌳', '🍎', '⭐'];
   var likes = { members: 0, counts: {}, mine: {} };
   function isNew(iso) { return Date.now() - new Date(iso).getTime() < 2 * 24 * 60 * 60 * 1000; }
   function newTag() { return el('span', 'newtag', '🐣 NEW'); }
@@ -1456,12 +1456,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   function likeLevel(key) {
     var n = likes.counts[key] || 0;
     if (!n || !likes.members) return 0;
+    if (n >= likes.members) return 6;
     return Math.max(1, Math.min(5, Math.ceil(n / likes.members * 5)));
   }
   function levelMark(kind, id) {
     var key = kind + '-' + id, s = el('span', 'lv', LEVELS[likeLevel(key)]);
     s.title = (likes.counts[key] || 0) + ' of ' + likes.members + ' members liked this';
-    s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Interest level ' + (likeLevel(key) + 1) + ' of 6');
+    s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'Interest level ' + (likeLevel(key) + 1) + ' of 7');
     return s;
   }
   function likeWidget(kind, id, rerender) {
