@@ -600,3 +600,9 @@ revoke execute on function public.remove_likes_of_comment() from public, anon, a
 drop trigger if exists comments_remove_likes on public.comments;
 create trigger comments_remove_likes after delete on public.comments
   for each row execute function public.remove_likes_of_comment();
+
+-- 18. News is ordered by the day the event happened ----------------------------
+alter table public.news add column if not exists event_date date;
+update public.news set event_date = (created_at at time zone 'Asia/Seoul')::date where event_date is null;
+alter table public.news alter column event_date set default ((now() at time zone 'Asia/Seoul')::date);
+alter table public.news alter column event_date set not null;

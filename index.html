@@ -455,6 +455,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
             <h3 id="n-form-title">Write news</h3>
             <p class="notice" style="margin:0">뉴스 기사처럼 써 주세요. 제목에는 무슨 일이 있었는지 쓰고, 첫 문장들에 누가, 무엇을, 언제, 어디서 했는지 밝혀 주세요. 연구실 밖 사람이 읽어도 이해할 수 있도록 기자가 쓰듯 3인칭의 완성된 문장으로 써 주세요. 사진은 꼭 한 장 넣어야 합니다.</p>
             <label class="field" for="n-title">Headline<input type="text" id="n-title" autocomplete="off" placeholder="Lab member wins the Best Poster Award at the autumn meeting"></label>
+            <label class="field" for="n-date" style="max-width:240px">Date of the event (필수)<input type="date" id="n-date"></label>
+            <p class="muted" style="font-size:13px;margin:-8px 0 0">글을 쓰는 날이 아니라 일이 있었던 날을 고릅니다. News 목록은 이 날짜 순서로 나옵니다.</p>
             <label class="field" for="n-photo">Photo (필수)<input type="file" id="n-photo" accept="image/*"></label>
             <p class="muted" style="font-size:13px;margin:-8px 0 0">복사한 사진이나 화면 캡처는 이 양식 안 아무 곳에서나 붙여넣으면(Ctrl+V) 첨부됩니다.</p>
             <div class="c-prev" id="n-preview" hidden></div>
@@ -1313,10 +1315,11 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   function newsPhotoUrl(path) { return path ? sb.storage.from('news').getPublicUrl(path).data.publicUrl : ''; }
   async function loadNews() {
-    var r = await sb.from('news').select('*').order('created_at', { ascending: false });
+    var r = await sb.from('news').select('*').order('event_date', { ascending: false });
     if (r.error) { toast('뉴스를 불러오지 못했습니다. ' + r.error.message); return; }
-    S.news = r.data;
+    S.news = r.data.slice().sort(function (a, b) { var x = a.event_date || localDate(a.created_at), y = b.event_date || localDate(b.created_at); return x < y ? 1 : x > y ? -1 : (a.created_at < b.created_at ? 1 : -1); });
   }
+  function newsDate(n) { return n.event_date || localDate(n.created_at); }
   // Lets a form take an image pasted from the clipboard. Returns get() for the pasted file and clear().
   function pastedImage(formId, inputId, previewId) {
     var held = null, form = $(formId), input = $(inputId), prev = $(previewId);
@@ -1337,7 +1340,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   var newsPaste = pastedImage('news-form', 'n-photo', 'n-preview');
   function closeNewsForm() { nEditing = null; newsPaste.clear(); $('news-form').reset(); $('n-form-title').textContent = 'Write news'; $('n-save').textContent = 'Post news'; $('n-err').hidden = true; $('n-panel').hidden = true; }
-  $('n-open').addEventListener('click', function () { closeNewsForm(); $('n-panel').hidden = false; $('n-title').focus(); });
+  $('n-open').addEventListener('click', function () { closeNewsForm(); $('n-date').value = todayStr(); $('n-panel').hidden = false; $('n-title').focus(); });
   $('n-cancel').addEventListener('click', closeNewsForm);
   function currentNewsId() { var m = (location.hash || '').match(/^#news-(\d+)$/); return m ? Number(m[1]) : null; }
   function renderNews() {
@@ -1348,7 +1351,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var back = el('p'); var bl = el('a', '', '← All news'); bl.href = '#news'; back.appendChild(bl); back.style.margin = '0 0 28px'; host.appendChild(back);
       if (!one) { host.appendChild(el('p', 'muted', 'This post was not found.')); return; }
       var box = el('article', 'news');
-      box.appendChild(el('p', 'date', localDate(one.created_at)));
+      box.appendChild(el('p', 'date', newsDate(one)));
       var h2 = el('h2', '', one.title); if (isNew(one.created_at)) { h2.appendChild(document.createTextNode(' ')); h2.appendChild(newTag()); } box.appendChild(h2);
       var nlk = el('p', 'likeline'); nlk.appendChild(likeWidget('news', one.id, renderNews)); box.appendChild(nlk);
       if (one.image_path) { var img = document.createElement('img'); img.src = newsPhotoUrl(one.image_path); img.alt = one.title; box.appendChild(img); }
@@ -1357,7 +1360,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       if (u && (u.role === 'admin' || one.author === u.id)) {
         foot.appendChild(document.createTextNode(' '));
         foot.appendChild(btn('Edit', 'ghost', function () {
-          closeNewsForm(); nEditing = one.id; $('n-title').value = one.title; $('n-body').value = one.body;
+          closeNewsForm(); nEditing = one.id; $('n-title').value = one.title; $('n-body').value = one.body; $('n-date').value = newsDate(one);
           $('n-form-title').textContent = 'Edit news'; $('n-save').textContent = 'Save changes'; $('n-panel').hidden = false;
           $('news-form').scrollIntoView({ block: 'start' }); $('n-title').focus();
         }));
@@ -1384,7 +1387,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       var h3 = el('h3', '', n.title); if (isNew(n.created_at)) { h3.appendChild(document.createTextNode(' ')); h3.appendChild(newTag()); } text.appendChild(h3);
       text.appendChild(el('p', 'excerpt', n.body.replace(/\s+/g, ' ').trim()));
       var cn = S.comments.filter(function (c) { return c.kind === 'news' && c.target_id === n.id; }).length;
-      var dl = el('p', 'date', localDate(n.created_at) + (cn ? '  |  Comments ' + cn : '') + '  '); dl.appendChild(levelMark('news', n.id)); text.appendChild(dl);
+      var dl = el('p', 'date', newsDate(n) + (cn ? '  |  Comments ' + cn : '') + '  '); dl.appendChild(levelMark('news', n.id)); text.appendChild(dl);
       row.appendChild(pic); row.appendChild(text); host.appendChild(row);
     });
   }
@@ -1392,10 +1395,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     var err = $('n-err'); err.hidden = true;
     var title = $('n-title').value.trim(), body = $('n-body').value.trim(), file = ($('n-photo').files || [])[0] || newsPaste.get();
     var old = nEditing ? S.news.filter(function (x) { return x.id === nEditing; })[0] : null;
+    var when = $('n-date').value;
     if (!title) return fail(err, '기사 제목을 입력해 주세요.');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(when)) return fail(err, '일이 있었던 날짜를 골라 주세요.');
+    if (when > todayStr()) return fail(err, '일이 있었던 날짜는 오늘보다 뒤일 수 없습니다.');
     if (!file && !(old && old.image_path)) return fail(err, '사진을 한 장 골라 주세요. 사진 없이는 올릴 수 없습니다.');
     if (body.length < 30) return fail(err, '본문을 완성된 문장 몇 개로 써 주세요.');
-    var data = { title: title, body: body };
+    var data = { title: title, body: body, event_date: when };
     if (file) {
       var blob;
       try { blob = await resize(file, 1600); } catch (e) { return fail(err, e.message); }
