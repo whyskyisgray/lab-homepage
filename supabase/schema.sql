@@ -778,3 +778,31 @@ end;
 $$;
 revoke all on function public.admin_delete_account(uuid) from public, anon;
 grant execute on function public.admin_delete_account(uuid) to authenticated;
+
+-- 26. Supply requests carry a capture of the shop's option and price box --------
+alter table public.supplies add column if not exists shot text not null default '';
+alter table public.supplies add column if not exists has_shot boolean generated always as (shot <> '') stored;
+alter table public.supplies drop constraint if exists supplies_shot_size;
+alter table public.supplies add constraint supplies_shot_size check (length(shot) <= 1500000);
+
+create or replace function public.supply_report_data(p_token text)
+returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from private.app_secrets where key = 'cron_token' and value = p_token) then
+    raise exception 'not allowed';
+  end if;
+  return jsonb_build_object(
+    'recipients', coalesce((select jsonb_agg(email) from public.profiles where role = 'admin' and status = 'approved'), '[]'::jsonb),
+    'rows', coalesce((
+      select jsonb_agg(to_jsonb(t) order by t.created_at)
+      from (
+        select s.id, s.category, s.item, s.spec, s.unit_price, s.quantity, s.link, s.vendor, s.ordered, s.received,
+               coalesce(nullif(p.name_ko, ''), p.name, '') as requester,
+               to_char(s.created_at at time zone 'Asia/Seoul', 'YYYY-MM-DD') as requested_on,
+               s.created_at, s.has_shot,
+               case when not s.ordered then s.shot else '' end as shot
+        from public.supplies s left join public.profiles p on p.id = s.requester
+      ) t), '[]'::jsonb)
+  );
+end;
+$$;
