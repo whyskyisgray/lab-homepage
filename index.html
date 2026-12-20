@@ -240,6 +240,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 #notif-panel a small { display: block; color: var(--gray-text); margin-top: 2px; }
 #notif-panel a .q { display: block; color: #424245; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #notif-panel .nf-empty { padding: 18px 14px; color: var(--gray-text); margin: 0; }
+.seg { display: inline-flex; border: 1px solid var(--ink); margin: 0 0 18px; }
+.seg button { font: inherit; font-size: 14px; padding: 8px 18px; border: 0; background: var(--white); color: var(--ink); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--ink); }
+.seg button.on { background: var(--ink); color: var(--white); }
+.seg button span { opacity: .7; margin-left: 6px; }
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin: 0 0 14px; font-size: 14px; }
 .toolbar .grow { flex: 1; }
 .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -628,7 +633,12 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
             <div class="row"><button type="submit" class="b">Submit request</button></div>
           </form>
         </div>
-        <span class="label">All requests</span>
+        <span class="label">Requests</span>
+        <p class="notice">신청한 물품은 매월 1일과 16일에 구매 요청 메일이 나갈 때 자동으로 주문 완료로 바뀌고 Previous orders로 옮겨집니다. 관리자가 Reject한 물품은 주문되지 않습니다.</p>
+        <div class="seg" id="s-tabs" role="tablist">
+          <button type="button" role="tab" id="s-tab-now" class="on">Current requests</button>
+          <button type="button" role="tab" id="s-tab-old">Previous orders</button>
+        </div>
         <div class="toolbar">
           <span id="s-summary" class="muted"></span>
           <span class="grow"></span>
@@ -638,7 +648,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
         </div>
         <div class="tbl-wrap">
           <table class="tbl">
-            <thead><tr><th>Status</th><th>Category</th><th>Item</th><th>Specification</th><th class="num">Unit price</th><th class="num">Qty</th><th class="num">Amount</th><th>Link</th><th>Capture</th><th>Vendor</th><th>Ordered</th><th>Received</th><th>Requester</th><th>Date</th><th></th></tr></thead>
+            <thead><tr><th>Status</th><th>Category</th><th>Item</th><th>Specification</th><th class="num">Unit price</th><th class="num">Qty</th><th class="num">Amount</th><th>Link</th><th>Capture</th><th>Vendor</th><th id="s-th-ordered">Ordered</th><th>Received</th><th>Requester</th><th>Date</th><th></th></tr></thead>
             <tbody id="s-rows"></tbody>
           </table>
         </div>
@@ -867,6 +877,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <p id="ct-footer_org">College of Agriculture and Life Sciences, Kangwon National University</p>
     <p class="dim" id="ct-footer_address">1 Gangwondaehak-gil, Chuncheon-si, Gangwon-do, Republic of Korea</p>
     <p class="copy">Plant Bioinformatics Lab. Kangwon National University</p>
+    <p class="dim" lang="ko" style="font-size:12px;margin-top:6px">강원대학교 식물자원응용과학전공 이세현 교수 연구실 (식물 생물정보학 연구실)</p>
   </div>
 </footer>
 
@@ -967,7 +978,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     await loadNotices();
     if (!me()) return;
     var r = await Promise.all([
-      sb.from('supplies').select('id,category,item,spec,unit_price,quantity,link,vendor,ordered,received,requester,created_at,has_shot').order('created_at', { ascending: false }),
+      sb.from('supplies').select('id,category,item,spec,unit_price,quantity,link,vendor,ordered,received,requester,created_at,has_shot,rejected,ordered_at').order('created_at', { ascending: false }),
       sb.from('settings').select('*').order('key'),
       sb.from('protocols').select('*').order('sort'),
       sb.rpc('my_post_ids'),
@@ -978,7 +989,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (!r[4].error && r[4].data) r[4].data.forEach(function (x) { if (!S.protocols.some(function (d) { return d.id === x.id; })) S.protocols.push({ id: x.id, category: x.category, title: x.title, sort: x.sort, is_open: false, locked: true, body: '' }); });
     if (!r[3].error && r[3].data) r[3].data.forEach(function (x) { S.myPosts[x.kind + '-' + x.id] = true; });
     if (r[0].error || r[1].error) { toast('데이터를 불러오지 못했습니다. ' + (r[0].error || r[1].error).message); return; }
-    S.supplies = r[0].data.map(function (x) { return { id: x.id, cat: x.category, item: x.item, spec: x.spec || '', price: Number(x.unit_price), qty: x.quantity, link: x.link, vendor: x.vendor, ordered: x.ordered, received: x.received, by: x.requester, date: localDate(x.created_at), hasShot: !!x.has_shot }; });
+    S.supplies = r[0].data.map(function (x) { return { id: x.id, cat: x.category, item: x.item, spec: x.spec || '', price: Number(x.unit_price), qty: x.quantity, link: x.link, vendor: x.vendor, ordered: x.ordered, received: x.received, by: x.requester, date: localDate(x.created_at), hasShot: !!x.has_shot, rejected: !!x.rejected, orderedOn: x.ordered_at ? localDate(x.ordered_at) : '' }; });
     r[1].data.forEach(function (x) { S.settings[x.key] = x.value; });
   }
   async function refresh() { await loadPrivate(); renderAll(); }
@@ -1289,25 +1300,43 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   $('shot-box').addEventListener('click', function (ev) { if (ev.target === this) { this.hidden = true; this.textContent = ''; } });
   document.addEventListener('keydown', function (ev) { if (ev.key === 'Escape' && !$('shot-box').hidden) { $('shot-box').hidden = true; $('shot-box').textContent = ''; } });
+  /* two views: requests still waiting, and the archive of what was ordered or rejected */
+  var sView = 'now';
+  function supplyView() { return S.supplies.filter(function (r) { return sView === 'now' ? (!r.ordered && !r.rejected) : (r.ordered || r.rejected); }); }
+  $('s-tab-now').addEventListener('click', function () { sView = 'now'; sConfirm = null; renderSupplies(); });
+  $('s-tab-old').addEventListener('click', function () { sView = 'old'; sConfirm = null; renderSupplies(); });
   function renderSupplies() {
     var rows = $('s-rows'); rows.textContent = '';
     var u = me(); if (!u) return;
-    var total = 0, open = 0;
-    S.supplies.slice().sort(function (a, b) { return (a.ordered - b.ordered) || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0); }).forEach(function (r) {
-      total += r.price * r.qty; if (!r.ordered) open++;
-      var tr = el('tr', r.ordered ? 'done' : '');
-      cell(tr, '').appendChild(el('span', 'tag' + (r.ordered ? ' on' : ' wait'), r.ordered ? 'Purchased' : 'Not purchased'));
+    var admin = u.role === 'admin', waiting = S.supplies.filter(function (r) { return !r.ordered && !r.rejected; }).length, old = S.supplies.length - waiting;
+    [['s-tab-now', 'Current requests', waiting, 'now'], ['s-tab-old', 'Previous orders', old, 'old']].forEach(function (t) {
+      var b = $(t[0]); b.textContent = t[1]; b.appendChild(el('span', '', String(t[2]))); b.className = sView === t[3] ? 'on' : ''; b.setAttribute('aria-selected', String(sView === t[3]));
+    });
+    $('s-th-ordered').textContent = sView === 'now' ? 'Ordered' : 'Ordered on';
+    var list = supplyView().sort(function (a, b) {
+      if (sView === 'old') { var x = a.orderedOn || a.date, y = b.orderedOn || b.date; if (x !== y) return x < y ? 1 : -1; }
+      return a.date < b.date ? 1 : a.date > b.date ? -1 : b.id - a.id;
+    });
+    var total = 0;
+    list.forEach(function (r) {
+      if (!r.rejected) total += r.price * r.qty;
+      var tr = el('tr', r.ordered || r.rejected ? 'done' : '');
+      cell(tr, '').appendChild(el('span', 'tag' + (r.ordered ? ' on' : r.rejected ? '' : ' wait'), r.rejected ? 'Rejected' : r.ordered ? 'Ordered' : 'Waiting'));
       cell(tr, r.cat); cell(tr, r.item, 'item'); cell(tr, r.spec);
       cell(tr, won(r.price), 'num'); cell(tr, String(r.qty), 'num'); cell(tr, won(r.price * r.qty), 'num');
       var a = el('a', '', 'Open'); a.href = r.link; a.target = '_blank'; a.rel = 'noopener'; cell(tr, '').appendChild(a);
       var sc = cell(tr, '');
       if (r.hasShot) sc.appendChild(btn('View', 'ghost', function () { showShot(r); })); else sc.appendChild(el('span', 'muted', 'None'));
       cell(tr, r.vendor);
-      cell(tr, '').appendChild(flag(r, 'ordered', 'Ordered'));
-      cell(tr, '').appendChild(flag(r, 'received', 'Received'));
+      if (sView === 'now') cell(tr, '').appendChild(flag(r, 'ordered', 'Ordered'));
+      else cell(tr, r.rejected ? '' : r.orderedOn, 'num');
+      if (r.rejected) cell(tr, ''); else cell(tr, '').appendChild(flag(r, 'received', 'Received'));
       cell(tr, nameOf(r.by)); cell(tr, r.date, 'num');
       var acts = cell(tr, '', 'acts');
-      if (u.role === 'admin' || (r.by === u.id && !r.ordered)) {
+      function set(patch) { return function () { act(sb.from('supplies').update(patch).eq('id', r.id)); }; }
+      if (admin && !r.rejected) { acts.appendChild(btn('Reject', 'ghost', set({ rejected: true }))); acts.appendChild(document.createTextNode(' ')); }
+      if (admin && (r.rejected || r.ordered)) { acts.appendChild(btn('Back to waiting', 'ghost', set(r.rejected ? { rejected: false } : { ordered: false }))); acts.appendChild(document.createTextNode(' ')); }
+      if (admin || (r.by === u.id && !r.ordered && !r.rejected)) {
         acts.appendChild(btn(sConfirm === r.id ? 'Confirm delete' : 'Delete', sConfirm === r.id ? 'danger' : 'ghost', function () {
           if (sConfirm !== r.id) { sConfirm = r.id; renderSupplies(); return; }
           sConfirm = null; act(sb.from('supplies').delete().eq('id', r.id));
@@ -1315,12 +1344,15 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       }
       rows.appendChild(tr);
     });
-    if (!S.supplies.length) emptyRow(rows, 15, 'No requests yet.');
-    $('s-summary').textContent = S.supplies.length + (S.supplies.length === 1 ? ' request, ' : ' requests, ') + open + ' not purchased, total ' + won(total);
+    if (!list.length) emptyRow(rows, 15, sView === 'now' ? 'No requests waiting.' : 'No previous orders yet.');
+    var n = list.filter(function (r) { return !r.rejected; }).length, rej = list.length - n;
+    $('s-summary').textContent = sView === 'now'
+      ? n + (n === 1 ? ' request' : ' requests') + ' waiting, total ' + won(total)
+      : n + (n === 1 ? ' item' : ' items') + ' ordered, total ' + won(total) + (rej ? ', ' + rej + ' rejected' : '');
   }
   $('s-copy').addEventListener('click', function () {
     var head = ['Category', 'Item', 'Specification', 'Unit price', 'Quantity', 'Amount', 'Link', 'Vendor', 'Ordered', 'Received', 'Requester', 'Date'];
-    var lines = [head.join('\t')].concat(S.supplies.map(function (r) {
+    var lines = [head.join('\t')].concat(supplyView().map(function (r) {
       return [r.cat, r.item, r.spec, r.price, r.qty, r.price * r.qty, r.link, r.vendor, r.ordered ? 'Y' : '', r.received ? 'Y' : '', nameOf(r.by), r.date].map(function (v) { return String(v).replace(/[\t\n]/g, ' '); }).join('\t');
     }));
     var out = $('s-copied');
@@ -1345,7 +1377,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   function buildWorkbook(XLSX, list) {
     var wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, supplySheet(XLSX, list.filter(function (r) { return !r.ordered; })), '구매 요청');
+    XLSX.utils.book_append_sheet(wb, supplySheet(XLSX, list.filter(function (r) { return !r.ordered && !r.rejected; })), '구매 요청');
     XLSX.utils.book_append_sheet(wb, supplySheet(XLSX, list.filter(function (r) { return r.ordered; })), '구매 완료');
     return wb;
   }

@@ -806,3 +806,35 @@ begin
   );
 end;
 $$;
+
+-- 27. Supply requests become ordered when the purchase mail goes out, unless rejected
+alter table public.supplies add column if not exists rejected boolean not null default false;
+alter table public.supplies add column if not exists ordered_at timestamptz;
+
+create or replace function public.supplies_track_order()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.rejected and not old.rejected then new.ordered := false; new.received := false; end if;
+  if new.ordered and not old.ordered then new.rejected := false; new.ordered_at := now(); end if;
+  if not new.ordered then new.ordered_at := null; end if;
+  return new;
+end;
+$$;
+drop trigger if exists supplies_track_order on public.supplies;
+create trigger supplies_track_order before update on public.supplies for each row execute function public.supplies_track_order();
+
+-- supply_report_data now leaves rejected requests out (see the live function for the full body)
+create or replace function public.supply_mark_ordered(p_token text, p_ids bigint[])
+returns int language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not exists (select 1 from private.app_secrets where key = 'cron_token' and value = p_token) then
+    raise exception 'not allowed';
+  end if;
+  update public.supplies set ordered = true where id = any(p_ids) and not ordered and not rejected;
+  get diagnostics n = row_count;
+  return n;
+end;
+$$;
+revoke all on function public.supply_mark_ordered(text, bigint[]) from public;
+grant execute on function public.supply_mark_ordered(text, bigint[]) to anon, authenticated;
