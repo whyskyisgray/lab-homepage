@@ -2364,46 +2364,63 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var TORSO = ['....kggogg', '...kgggogg', '..kgkggogg', '..kgkggggg', '..kskggggg', '...kkggggG', '....kggggG', '....kuuuuu', '....kuuuuu'];
   var LEG = ['....kuuuk.', '....kuuuk.', '....kuuuk.', '...knnnnk.', '...kkkkkk.'];
   function half(rows, x, y, side) { for (var r = 0; r < rows.length; r++) for (var c = 0; c < 10; c++) { var ch = rows[r].charAt(c); if (ch !== '.') px(side ? x + 19 - c : x + c, y + r, PAL[ch]); } }
-  /* the same researcher seen from the side, for walking: 16 x 30, facing right */
+  /* the same researcher seen from the side, for walking and working: a big round head on a small body. 16 x 30, facing right */
   var SIDE = ['....kkkkkkk.....', '...kyyyyyyyk....', '..kyyyyyyyyyk...', '..kyyyyyyyyyk...', '..krrrrrrrrrk...', '.kyyyyyyyyyyykk.', 'kyyyyyyyyyyyyyYk', '.kkkkkkkkkkkkkk.',
-    '...kbbbssssssk..', '...kbbsssssssk..', '...kbbssssksssk.', '...kbbssssksssk.', '...kbsssssspssk.', '...kbssssssssk..', '....kssssssssk..', '.....kkkkkkkk...',
-    '..kkkkggggggk...', '.koookgggggggk..', '.koookggGgggggk.', '.koookggGgggggk.', '.koookggGsggggk.', '.kkkkkgggsgggk..', '.....kggggggk...', '.....kuuuuuuk...', '.....kuuuuuuk...'];
-  var STRIDE = ['....kuuuk.kuuuk.', '...kuuuk..kuuuk.', '..kuuuk....kuuuk', '.knnnnk....knnnk', '.kkkkkk....kkkkk'];
-  var PASS = ['......kuuuuuk...', '......kuuuuk....', '......kuuuuk....', '......knnnnnk...', '......kkkkkkk...'];
+    '..kbbbbssssssk..', '..kbbbsssssssssk', '..kbbssssssssssk', '..kbbssssskksssk', '..kbbssssskksssk', '..kbssssssppssk.', '..kbsssssssssk..', '...kssssssssk...', '....kkkkkkkk....',
+    '...kkkgggggk....', '..kookgggggk....', '..kookgggggk....', '..kookgggggk....', '..kkkkgggggk....', '.....kggggk.....', '.....kuuuuk.....'];
+  var STRIDE = ['.....kuuuuk.....', '....kuuk.kuuk...', '...kuuk...kuuk..', '..kuuk.....kuuk.', '.knnnk.....knnnk', '.kkkkk.....kkkkk'];
+  var PASS = ['.....kuuuuk.....', '......kuuuk.....', '......kuuuk.....', '......kuuuk.....', '......knnnnk....', '......kkkkkk....'];
   function flip(rows, x, y, dir) { for (var r = 0; r < rows.length; r++) for (var c = 0; c < rows[r].length; c++) { var ch = rows[r].charAt(c); if (ch !== '.') px(dir > 0 ? x + c : x + 15 - c, y + r, PAL[ch]); } }
+  /* an arm from the shoulder to wherever the hand is, two dots thick, with a hand at the end */
+  function arm(x, y, dir, hx, hy, colr) {
+    var sx = dir > 0 ? x + 9 : x + 6, sy = y + 19, n = Math.max(Math.abs(hx - sx), Math.abs(hy - sy), 1);
+    for (var i = 0; i <= n; i++) { var ax = Math.round(sx + (hx - sx) * i / n), ay = Math.round(sy + (hy - sy) * i / n); px(ax, ay, colr || PAL.G); px(ax, ay + 1, colr || PAL.G); }
+    px(hx, hy, PAL.s); px(hx + dir, hy, PAL.s); px(hx, hy + 1, PAL.s); px(hx + dir, hy + 1, PAL.s);
+  }
   function walker(x, feet, dir, frame, mark) {
     var y = feet - 30 + (frame ? 0 : 1);
-    flip(SIDE, x, y, dir); flip(frame ? STRIDE : PASS, x, y + 25, dir);
+    flip(SIDE, x, y, dir); flip(frame ? STRIDE : PASS, x, y + 24, dir);
+    arm(x, y, dir, (dir > 0 ? x + 9 : x + 6) + dir * (frame ? 2 : -1), y + 23);
     if (mark) { var mx = dir > 0 ? x + 17 : x - 3; for (var i = 0; i < 4; i++) { px(mx, y + 1 + i, RED); px(mx + 1, y + 1 + i, RED); } px(mx, y + 6, RED); px(mx + 1, y + 6, RED); }
   }
   /* at the bench she sits side-on at a computer and types while the analyses run */
   var DESK = ['...kkkkkkkkk', '...kccccccck', '...kccccccck', '...kccccccck', '...kccccccck', '...kkkkkkkkk', 'mmmmm..kk...', 'kkkkkkkkkkkk', '.k........k.', '.k........k.', '.k........k.', '.k........k.', '.k........k.', '.k........k.'];
-  var SITLEG = ['.....kuuuuuuuk..', '.....kkkkkkuuk..', '.........knnnk..'];
+  var SITLEG = ['.....kuuuuuuk...', '.....kkkkkuuk...', '........knnnk...'];
   function desk(x, T, busy) {
     sprite(DESK, x, G - DESK.length);
     if (busy) { for (var r = 0; r < 4; r++) { var n = 2 + Math.floor(hash(r * 7 + Math.floor(T / 3)) * 5); run(x + 4, x + 3 + n, G - 13 + r, r === Math.floor(T / 4) % 4 ? WHITE : '#3f6fa8'); } }
   }
   function typist(x, feet, T) {
-    var y = feet - 28;
+    var y = feet - 27 + (Math.floor(T / 4) % 2);
     run(x + 3, x + 10, feet - 3, INK); px(x + 4, feet - 2, INK); px(x + 4, feet - 1, INK); px(x + 9, feet - 2, INK); px(x + 9, feet - 1, INK);   /* a stool */
-    flip(SIDE, x, y, 1); flip(SITLEG, x, y + 25, 1);
-    for (var a = 0; a < 2; a++) {                                                                   /* two forearms, lifting and pressing in turn */
-      var lift = (Math.floor(T / 2) + a) % 2 ? 3 : 0, hy = y + 20 - lift;
-      for (var i = 0; i < 4; i++) px(x + 13 + i, y + 19 + Math.round((hy - y - 19) * i / 3), a ? PAL.g : PAL.G);
-      px(x + 17 + a, hy, PAL.s); px(x + 17 + a, hy - 1, PAL.s);
+    flip(SIDE, x, y, 1); flip(SITLEG, x, feet - 3, 1);
+    for (var a = 0; a < 2; a++) {                                                                   /* two arms swinging up and down over the keys, in turn */
+      var ph = (Math.floor(T / 2) + a * 2) % 4, lift = ph === 0 ? 0 : ph === 2 ? 6 : 3;
+      arm(x, y - 1, 1, x + 16 + a, y + 21 - lift, a ? PAL.g : PAL.G);
     }
-    if (T % 50 < 2) { px(x + 10, y + 10, PAL.s); }
+    if (T % 50 < 2) { px(x + 10, y + 11, PAL.s); px(x + 11, y + 11, PAL.s); }
   }
-  /* standing still in the plot with a hand going up and down: sowing, or picking a leaf */
-  function worker(x, feet, dir, T, can) {
-    var y = feet - 29, up = can ? 1 : Math.floor(T / 2) % 2, hx = dir > 0 ? x + 15 : x, hy = y + 21 - up * 3, i;
-    flip(SIDE, x, y, dir); flip(PASS, x, y + 25, dir);
-    for (i = 0; i < 4; i++) px(dir > 0 ? x + 12 + i : x + 3 - i, y + 19 + Math.round((hy - y - 19) * i / 3), PAL.g);
-    px(hx + (dir > 0 ? 1 : -1), hy, PAL.s); px(hx + (dir > 0 ? 2 : -2), hy, PAL.s); px(hx + (dir > 0 ? 1 : -1), hy + 1, PAL.s);
-    if (can) {                                                                                     /* a watering can, tipped over the plant, and the water falling */
-      var cx2 = hx + 2, cy2 = hy + 1, blue = '#5b8fd6', w;
-      for (i = 0; i < 4; i++) { run(cx2, cx2 + 3, cy2 + i, i === 0 ? SH[3] : SH[1]); } px(cx2 + 4, cy2 + 2, SH[3]); px(cx2 + 5, cy2 + 3, SH[3]); px(cx2 + 6, cy2 + 4, SH[3]); px(cx2 - 1, cy2 + 1, SH[3]);
-      for (w = 0; w < 3; w++) { var f = (T + w * 2) % 5; px(cx2 + 7 + (w % 2), cy2 + 5 + f, blue); px(cx2 + 6 + w, cy2 + 6 + f, blue); }
+  /* standing in the plot and working with the hands. what: 'sow' taps seeds into the soil, 'water' tips a can, 'pick' pulls a leaf, holds it up and stuffs it in the pack */
+  function worker(x, feet, dir, T, what, since) {
+    var y = feet - 30, front = dir > 0 ? x + 16 : x - 1, i;
+    flip(SIDE, x, y, dir); flip(PASS, x, y + 24, dir);
+    if (what === 'sow') { arm(x, y, dir, front, y + (Math.floor(T / 2) % 2 ? 26 : 20)); }
+    else if (what === 'water') {
+      var hy = y + 19; arm(x, y, dir, front, hy);
+      var cx2 = front + dir * 2, blue = '#5b8fd6', w;
+      for (i = 0; i < 4; i++) run(Math.min(cx2, cx2 + dir * 3), Math.max(cx2, cx2 + dir * 3), hy + i, i === 0 ? SH[3] : SH[1]);
+      px(cx2 + dir * 4, hy + 2, SH[3]); px(cx2 + dir * 5, hy + 3, SH[3]); px(cx2 + dir * 6, hy + 4, SH[3]);
+      for (w = 0; w < 4; w++) { var f = (T + w * 2) % 5; px(cx2 + dir * (7 + (w % 2)), hy + 5 + f, blue); px(cx2 + dir * (6 + w), hy + 6 + f, blue); }
+    } else {
+      var pk = dir > 0 ? x + 3 : x + 12;                                                           /* where the backpack is */
+      if (since < 4) arm(x, y, dir, front, y + 25 - (since % 2));                                  /* reach down and tug */
+      else if (since < 8) arm(x, y, dir, front - dir * 2, y + 3);                                  /* hold the leaf up high */
+      else if (since < 13) arm(x, y, dir, pk, y + 14 + (since % 2));                               /* reach back and push it into the pack */
+      else arm(x, y, dir, front - dir * 4, y + 23);
+      if (since >= 10 && since < 16) {                                                             /* the pack flashes and a little star pops out */
+        var fl = since % 2 ? WHITE : PAL.y; for (i = 0; i < 5; i++) px(dir > 0 ? x + 1 : x + 14, y + 18 + i, fl); run(dir > 0 ? x + 2 : x + 11, dir > 0 ? x + 4 : x + 13, y + 17, fl);
+        var sy2 = y + 12 - (since - 10); px(pk, sy2, PAL.y); px(pk - 1, sy2, PAL.y); px(pk + 1, sy2, PAL.y); px(pk, sy2 - 1, PAL.y); px(pk, sy2 + 1, PAL.y);
+      }
     }
   }
   function person(x, feet, o) {
@@ -2466,7 +2483,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     L.BREED = L.GWAS + T_GWAS; L.OUT = L.BREED + T_BREED; L.ALL = L.OUT + T_OUT; s.tl = L;
     s.clouds = []; for (i = ri(20, 60); i < COLS + 260; i += ri(50, 96)) s.clouds.push([i, ri(2, 7), ri(8, 14)]);
     s.wild = []; for (i = 0; i < 5; i++) s.wild.push({ wx: 96 + i * 36 + ri(-3, 3), pts: makePlant(i) });
-    var step = Math.max(24, Math.min(32, Math.floor(DW / 9))), np = Math.max(4, Math.floor((DW - 8) / step));
+    var step = Math.max(24, Math.min(32, Math.floor(DW / 9))), np = Math.max(4, Math.min(9, Math.floor((DW - 8) / step)));
     s.plots = []; for (i = 0; i < np; i++) s.plots.push({ x: X0 + 26 + Math.round(i * (DW - 60) / Math.max(1, np - 1)), kind: i % 5, pts: makePlant(i % 5) });
     s.elite = Math.floor(np / 2); s.plots[s.elite].pts = makePlant(5); s.plots[s.elite].isElite = true;
     s.pa = Math.max(0, s.elite - 2); s.pb = Math.min(np - 1, s.elite + 2);
@@ -2476,7 +2493,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       order.forEach(function (pl) { if (pl.isElite) return; var sx = pl.x + stand, w = Math.max(1, Math.ceil(Math.abs(sx - x) / 7)); segs.push([t, t + w, x, sx, -1]); t += w; pl[key] = t; segs.push([t, t + hold, sx, sx, 1]); t += hold; x = sx; });
       var w2 = Math.max(1, Math.ceil(Math.abs(to - x) / 7)); segs.push([t, t + w2, x, to, -1]); return { segs: segs, len: t + w2 };
     }
-    s.out = route(s.plots, CX, s.xr, -19, 'ts', 9); s.home = route(s.plots.slice().reverse(), s.xr, CX, 3, 'tb', 5);
+    s.out = route(s.plots, CX, s.xr, -19, 'ts', 10); s.home = route(s.plots.slice().reverse(), s.xr, CX, 3, 'tb', 16);
     L.WORK = L.SOW + s.out.len; L.BACK = L.WORK + 16; L.LOAD = L.BACK + s.home.len;
     L.ASM = L.LOAD + 22; L.PAN = L.ASM + T_ASM; L.RNA = L.PAN + T_PAN; L.EPI = L.RNA + T_RNA; L.POP = L.EPI + T_EPI; L.AF = L.POP + T_POP; L.GWAS = L.AF + T_AF;
     L.BREED = L.GWAS + T_GWAS; L.OUT = L.BREED + T_BREED; L.ALL = L.OUT + T_OUT;
@@ -2583,7 +2600,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     who.o.blink = T % 50 < 2;
     var inPlot = T >= L.SOW && T < L.LOAD;
     var typing = T >= L.ASM && T < L.BREED + 4;
-    function drawWho() { if (typing) typist(CX, G, T); else if (who.side && who.busy) worker(who.x, G, who.dir, T, T < L.WORK && who.since >= 4); else if (who.side) walker(who.x, G, who.dir, Math.floor(T / 2) % 2, who.mark); else person(who.x, G, who.o); }
+    function drawWho() { if (typing) typist(CX, G, T); else if (who.side && who.busy) worker(who.x, G, who.dir, T, T >= L.BACK ? 'pick' : who.since >= 4 ? 'water' : 'sow', who.since); else if (who.side) walker(who.x, G, who.dir, Math.floor(T / 2) % 2, who.mark); else person(who.x, G, who.o); }
     if (inPlot) drawWho();                                       /* she walks behind the plants, inside the plot */
 
     ctx.globalAlpha = keep * dim;
@@ -2604,7 +2621,14 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       plant(pl.pts, pl.x, stage, bloom);
       px(pl.x, G, '#5a3f2e'); px(pl.x - 1, G, '#6b4a34'); px(pl.x + 1, G, '#6b4a34');
       var tb = L.BACK + pl.tb, v = T - tb;
-      if (v >= 0 && v < 6) { var q = v / 6, lx = Math.round(lerp(pl.x, who.x + 13, q)), ly = Math.round(lerp(G - 9, G - 12, q) - Math.sin(q * Math.PI) * 6); px(lx, ly, KINDS[pl.kind].green[0]); px(lx + 1, ly, KINDS[pl.kind].green[1]); px(lx, ly - 1, ACC[pl.kind]); }
+      if (v >= 2 && v < 13) {                                                                       /* the leaf: pulled off, held up, then over the head into the pack */
+        var lx, ly, hx0 = who.x - 3, hy0 = G - 28, pkx = who.x + 12, pky = G - 15, q;
+        if (v < 4) { lx = pl.x; ly = G - 6; } else if (v < 8) { q = Math.min(1, (v - 4) / 2); lx = Math.round(lerp(pl.x, hx0, q)); ly = Math.round(lerp(G - 6, hy0, q)); }
+        else { q = (v - 8) / 5; lx = Math.round(lerp(hx0, pkx, q)); ly = Math.round(lerp(hy0, pky, q) - Math.sin(q * Math.PI) * 5); }
+        var g0 = KINDS[pl.kind].green[0], g1 = KINDS[pl.kind].green[1];
+        run(lx - 1, lx + 2, ly, g0); run(lx - 2, lx + 3, ly + 1, g1); run(lx - 1, lx + 2, ly + 2, g0); px(lx, ly - 1, g1); px(lx + 1, ly - 1, ACC[pl.kind]); px(lx + 4, ly + 1, g0);
+        if (v >= 4 && v < 8) { px(lx - 3, ly - 2, PAL.y); px(lx + 5, ly - 1, PAL.y); px(lx + 1, ly - 3, PAL.y); }
+      }
       if (v >= 0) { px(pl.x + 2, G - 3, WHITE); px(pl.x + 3, G - 3, WHITE); px(pl.x + 2, G - 2, WHITE); px(pl.x + 3, G - 2, ACC[pl.kind]); }   /* a label stays on each sampled plant */
     });
 
