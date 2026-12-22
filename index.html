@@ -2365,11 +2365,11 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var LEG = ['....kuuuk.', '....kuuuk.', '....kuuuk.', '...knnnnk.', '...kkkkkk.'];
   function half(rows, x, y, side) { for (var r = 0; r < rows.length; r++) for (var c = 0; c < 10; c++) { var ch = rows[r].charAt(c); if (ch !== '.') px(side ? x + 19 - c : x + c, y + r, PAL[ch]); } }
   /* the same researcher seen from the side, for walking: 16 x 30, facing right */
-  var SIDE = ['....kkkkkk......', '...kyyyyyyk.....', '..kyyyyyyyyk....', '..kyyyyyyyyk....', '..krrrrrrrrk....', '.kyyyyyyyyyykkk.', 'kyyyyyyyyyyyyyYk', '.kkkkkkkkkkkkkk.',
-    '...kbbbsssssk...', '...kbbssssssk...', '...kbbsssksssk..', '...kbbsssksssk..', '...kbssssspsk...', '...kbsssssssk...', '....kssssssk....', '.....kkkkkk.....',
-    '..kkkkgggggk....', '.koookgggggk....', '.koookggGggk....', '.koookggGggk....', '.koookggGsgk....', '.kkkkkgggskk....', '.....kgggggk....', '.....kuuuuuk....', '.....kuuuuuk....'];
-  var STRIDE = ['....kuuk.kuuk...', '...kuuk...kuuk..', '..kuuk.....kuuk.', '.knnnk.....knnnk', '.kkkkk.....kkkkk'];
-  var PASS = ['......kuuuuk....', '......kuuuk.....', '......kuuuk.....', '......knnnnk....', '......kkkkkk....'];
+  var SIDE = ['....kkkkkkk.....', '...kyyyyyyyk....', '..kyyyyyyyyyk...', '..kyyyyyyyyyk...', '..krrrrrrrrrk...', '.kyyyyyyyyyyykk.', 'kyyyyyyyyyyyyyYk', '.kkkkkkkkkkkkkk.',
+    '...kbbbssssssk..', '...kbbsssssssk..', '...kbbssssksssk.', '...kbbssssksssk.', '...kbsssssspssk.', '...kbssssssssk..', '....kssssssssk..', '.....kkkkkkkk...',
+    '..kkkkggggggk...', '.koookgggggggk..', '.koookggGgggggk.', '.koookggGgggggk.', '.koookggGsggggk.', '.kkkkkgggsgggk..', '.....kggggggk...', '.....kuuuuuuk...', '.....kuuuuuuk...'];
+  var STRIDE = ['....kuuuk.kuuuk.', '...kuuuk..kuuuk.', '..kuuuk....kuuuk', '.knnnnk....knnnk', '.kkkkkk....kkkkk'];
+  var PASS = ['......kuuuuuk...', '......kuuuuk....', '......kuuuuk....', '......knnnnnk...', '......kkkkkkk...'];
   function flip(rows, x, y, dir) { for (var r = 0; r < rows.length; r++) for (var c = 0; c < rows[r].length; c++) { var ch = rows[r].charAt(c); if (ch !== '.') px(dir > 0 ? x + c : x + 15 - c, y + r, PAL[ch]); } }
   function walker(x, feet, dir, frame, mark) {
     var y = feet - 30 + (frame ? 0 : 1);
@@ -2378,7 +2378,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   /* at the bench she sits side-on at a computer and types while the analyses run */
   var DESK = ['...kkkkkkkkk', '...kccccccck', '...kccccccck', '...kccccccck', '...kccccccck', '...kkkkkkkkk', 'mmmmm..kk...', 'kkkkkkkkkkkk', '.k........k.', '.k........k.', '.k........k.', '.k........k.', '.k........k.', '.k........k.'];
-  var SITLEG = ['.....kuuuuuuk...', '.....kkkkkuuk...', '........knnnk...'];
+  var SITLEG = ['.....kuuuuuuuk..', '.....kkkkkkuuk..', '.........knnnk..'];
   function desk(x, T, busy) {
     sprite(DESK, x, G - DESK.length);
     if (busy) { for (var r = 0; r < 4; r++) { var n = 2 + Math.floor(hash(r * 7 + Math.floor(T / 3)) * 5); run(x + 4, x + 3 + n, G - 13 + r, r === Math.floor(T / 4) % 4 ? WHITE : '#3f6fa8'); } }
@@ -2388,8 +2388,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     run(x + 3, x + 10, feet - 3, INK); px(x + 4, feet - 2, INK); px(x + 4, feet - 1, INK); px(x + 9, feet - 2, INK); px(x + 9, feet - 1, INK);   /* a stool */
     flip(SIDE, x, y, 1); flip(SITLEG, x, y + 25, 1);
     var tap = Math.floor(T / 2) % 2;                                                              /* forearms out to the keyboard, fingers tapping */
-    run(x + 11, x + 15, y + 20, PAL.g); px(x + 16, y + 20 - tap, PAL.s); px(x + 17, y + 20 - (1 - tap), PAL.s); px(x + 16, y + 21, INK); px(x + 15, y + 21, INK);
-    if (T % 50 < 2) { px(x + 9, y + 10, PAL.s); }
+    run(x + 13, x + 16, y + 20, PAL.g); px(x + 17, y + 20 - tap, PAL.s); px(x + 18, y + 20 - (1 - tap), PAL.s); px(x + 17, y + 21, INK); px(x + 16, y + 21, INK);
+    if (T % 50 < 2) { px(x + 10, y + 10, PAL.s); }
   }
   function person(x, feet, o) {
     o = o || {}; var y = feet - 30 - (o.jump || 0) + (o.kneel ? 3 : 0) + (o.bob || 0);
@@ -2440,7 +2440,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   /* stage 0..1 grows the plant from the ground up; bloom 0 none, 1 buds, 2 open flowers */
   function plant(pts, x, stage, bloom) { for (var i = 0; i < pts.length; i++) { var p = pts[i]; if (p[4] ? (stage >= 1 && bloom >= p[4]) : p[3] <= stage) px(x + p[0], G - 1 + p[1], p[2]); } }
 
-  var st = null, MX = 52, DESKX = 32;                                        /* MX: where the sequencer stands */
+  var st = null, MX = 53, DESKX = 33;                                        /* MX: where the sequencer stands */
   var T_ASM = 96, T_PAN = 118, T_RNA = 96, T_EPI = 76, T_POP = 84, T_AF = 92, T_GWAS = 70, T_BREED = 112, T_OUT = 8;
 
   function build() {
@@ -2771,7 +2771,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var last = 0;
   function loop(now) {
     requestAnimationFrame(loop);
-    if (now - last < 60) return; last = now;
+    if (now - last < 105) return; last = now;
     var home = document.querySelector('.page[data-page="home"]');
     if (document.hidden || !home || !home.classList.contains('on')) return;
     var bw = box.clientWidth; if (!bw) return;
