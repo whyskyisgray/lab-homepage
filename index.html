@@ -101,10 +101,11 @@ nav.main .dd-menu a[aria-current="page"] { font-weight: 600; }
 .banner { background: linear-gradient(120deg, #e8e8ed 0%, #f5f5f7 55%, #dcdce1 100%); border-bottom: 1px solid var(--gray-2); }
 .banner .wrap { padding-top: 84px; padding-bottom: 40px; }
 .banner.sub .wrap { padding-top: 56px; padding-bottom: 32px; }
-.banner.hero .wrap { position: relative; }
-#hero-art { position: absolute; right: 24px; bottom: 34px; width: min(44%, 540px); height: auto; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; }
-.banner.hero .small, .banner.hero h1 { position: relative; max-width: 52%; }
-@media (max-width: 860px) { #hero-art { position: static; display: block; width: 100%; max-width: 540px; margin: 0 0 28px; } .banner.hero .small, .banner.hero h1 { max-width: none; } }
+.banner.hero .wrap { padding-top: 44px; padding-bottom: 36px; }
+.banner.hero .small { margin-bottom: 22px; }
+#hero-box { width: 100%; min-height: 192px; overflow: hidden; }
+#hero-art { display: block; pointer-events: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .banner .small { font-size: 14px; color: var(--gray-text); margin: 0 0 6px; }
 .banner h1 { font-size: clamp(32px, 5vw, 52px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin: 0; text-wrap: balance; }
 .banner.sub h1 { font-size: clamp(28px, 4vw, 40px); }
@@ -463,9 +464,9 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   <div class="page" data-page="home">
     <div class="banner hero">
       <div class="wrap">
-        <canvas id="hero-art" width="432" height="126" aria-hidden="true"></canvas>
+        <h1 class="sr-only">Plant Bioinformatics Lab.</h1>
         <p class="small" id="ct-home_tagline">Department of Applied Plant Sciences, Kangwon National University</p>
-        <h1 id="ct-home_title">Crop genomics for a changing climate.</h1>
+        <div id="hero-box"><canvas id="hero-art" width="1140" height="304" role="img" aria-label="Pixel animation of genome assembly, read mapping, a pangenome graph and a GWAS plot"></canvas></div>
       </div>
     </div>
     <section class="sec">
@@ -1467,7 +1468,6 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   /* site text: defaults live here, the administrator's edits live in the database */
   var CONTENT = [
     { key: 'home_tagline', type: 'text', label: 'Home 배너의 작은 글씨' },
-    { key: 'home_title', type: 'text', label: 'Home 배너의 큰 제목', hint: '연구실 이름은 맨 위 왼쪽에 이미 있으므로 여기에는 연구 방향을 한 줄로 씁니다.' },
     { key: 'home_heading', type: 'text', label: 'Home About 제목' },
     { key: 'home_intro', type: 'lines', label: 'Home 소개 문단', hint: '한 줄에 한 문장씩 씁니다. 줄을 바꾼 곳에서 화면에서도 줄이 바뀝니다.' },
     { key: 'research_intro', type: 'lines', label: 'Research 소개 문단', hint: '한 줄에 한 문장씩 씁니다.' },
@@ -1482,7 +1482,6 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   ];
   var DEFAULTS = {
     home_tagline: 'Department of Applied Plant Sciences, Kangwon National University',
-    home_title: 'Crop genomics for a changing climate.',
     home_heading: 'What we do',
     home_intro: 'We study plant genomics.\nBy reading and comparing crop genomes, we find the genes behind important traits and apply that knowledge to crop improvement.\nOur goal is to help develop crops that stay productive under a changing climate.',
     research_intro: 'Our research connects plant genomics with crop improvement.\nWe aim to provide the genetic knowledge needed to breed crops that can respond to climate change.',
@@ -2325,68 +2324,215 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 })();
 </script>
 <script>
-/* Home banner: pixel-art animation of sequencing reads aligning to a reference, then a variant being called. */
+/* Home banner: fine pixel-art scenes of what the lab does. Genome assembly, read mapping, a pangenome graph, a GWAS plot. */
 (function () {
   var cv = document.getElementById('hero-art'); if (!cv || !cv.getContext) return;
   var ctx = null; try { ctx = cv.getContext('2d'); } catch (e) {} if (!ctx) return;
-  var COLS = 72, ROWS = 21, CELL = 6, DOT = 5;
-  var SHADE = ['#d2d2d7', '#aeaeb2', '#8e8e93', '#636366'], INK = '#1d1d1f', ALT = '#d92d20';
+  var SH = ['#d2d2d7', '#aeaeb2', '#8e8e93', '#636366'], INK = '#1d1d1f', RED = '#d92d20', FAINT = '#c7c7cc';
+  var box = cv.parentNode && cv.parentNode.id === 'hero-box' ? cv.parentNode : cv;
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var seed = 7; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
-  var ref, snp, altBase, reads, rowsEnd, phase, clock, alpha;
-  function reset() {
-    ref = []; for (var i = 0; i < COLS; i++) ref.push(Math.floor(rnd() * 4));
-    snp = 14 + Math.floor(rnd() * (COLS - 28)); altBase = (ref[snp] + 1 + Math.floor(rnd() * 3)) % 4;
-    reads = []; rowsEnd = []; phase = 'map'; clock = 0; alpha = 1;
+  var COLS = 0, ROWS = 0, cell = 4, dot = 3, TOP = 14;
+  var seed = 11; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+  function ri(a, b) { return a + Math.floor(rnd() * (b - a + 1)); }
+  function ease(p) { p = p < 0 ? 0 : p > 1 ? 1 : p; return p * p * (3 - 2 * p); }
+
+  function fit() {
+    var w = box.clientWidth || 960, dpr = Math.min(window.devicePixelRatio || 1, 3), css = w < 600 ? 3 : 4;
+    var cols = Math.max(70, Math.floor(w / css)), rows = w < 600 ? 64 : 76;
+    cell = Math.max(2, Math.round(css * dpr)); dot = cell - Math.max(1, Math.round(dpr * 0.75));
+    var changed = cols !== COLS || rows !== ROWS; COLS = cols; ROWS = rows;
+    cv.width = COLS * cell; cv.height = ROWS * cell; cv.style.width = (COLS * css) + 'px'; cv.style.height = (ROWS * css) + 'px';
+    return changed;
   }
-  function spawn() {
-    var len = 9 + Math.floor(rnd() * 12), start = Math.floor(rnd() * (COLS - len + 6)) - 3, row = -1;
-    for (var r = 0; r < ROWS - 3; r++) { if (rowsEnd[r] === undefined || rowsEnd[r].every(function (seg) { return start > seg[1] + 1 || start + len < seg[0] - 1; })) { row = r; break; } }
+  function px(c, r, color) { if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return; ctx.fillStyle = color; ctx.fillRect(c * cell, r * cell, dot, dot); }
+  function run(c0, c1, r, color) { for (var c = c0; c <= c1; c++) px(c, r, color); }
+
+  /* 5 x 7 pixel letters for the scene caption (only the letters the captions use) */
+  var FONT = {
+    A: '01110100011000111111100011000110001', B: '11110100011000111110100011000111110', C: '01110100011000010000100001000101110',
+    D: '11110100011000110001100011000111110', E: '11111100001000011110100001000011111', G: '01110100011000010111100011000101110',
+    H: '10001100011000111111100011000110001', I: '11111001000010000100001000010011111', L: '10000100001000010000100001000011111',
+    M: '10001110111010110101100011000110001', N: '10001110011010110011100011000110001', O: '01110100011000110001100011000101110',
+    P: '11110100011000111110100001000010000', R: '11110100011000111110101001001010001', S: '01111100001000001110000010000111110',
+    T: '11111001000010000100001000010000100', W: '10001100011000110101101011101110001', Y: '10001100010101000100001000010000100'
+  };
+  function text(str, c, r, color) {
+    for (var i = 0; i < str.length; i++) {
+      var g = FONT[str.charAt(i)];
+      if (g) for (var k = 0; k < 35; k++) if (g.charAt(k) === '1') px(c + i * 6 + (k % 5), r + Math.floor(k / 5), color);
+    }
+  }
+
+  var scenes = [];
+
+  /* 1. assembly: scattered reads find their overlaps, then collapse into one contig */
+  scenes.push({ name: 'GENOME ASSEMBLY', init: function () {
+    var mid = Math.floor((TOP + ROWS) / 2), reads = [], pass, pos, i = 0, lanes = Math.floor((ROWS - TOP - 4) / 3), passes = Math.max(2, Math.floor(lanes / 4));
+    for (pass = 0; pass < passes; pass++) {
+      pos = 3 - pass * 7;
+      while (pos < COLS - 4) {
+        var len = ri(18, 44), lane = (i % 4) + pass * 4;
+        reads.push({ len: len, tx: pos, ty: mid - Math.floor(passes * 6) + lane * 3, sx: ri(-20, COLS), sy: ri(TOP, ROWS - 3), delay: ri(0, 24), shade: ri(0, 3), drift: rnd() < 0.5 ? 1 : -1 });
+        pos += len - ri(6, 12); i++;
+      }
+    }
+    this.reads = reads; this.mid = mid;
+  }, frame: function (t) {
+    var mid = this.mid;
+    this.reads.forEach(function (rd) {
+      var p = ease((t - 12 - rd.delay) / 30), q = ease((t - 86) / 24);
+      var x = Math.round(rd.sx + rd.drift * Math.floor(Math.min(t, 12 + rd.delay) / 3) * (1 - p) + (rd.tx - rd.sx) * p);
+      var y = Math.round(rd.sy + (rd.ty - rd.sy) * p); y = Math.round(y + (mid - 1 - y) * q);
+      var a = q >= 1 ? Math.max(x, 3) : x, b = q >= 1 ? Math.min(x + rd.len - 1, COLS - 4) : x + rd.len - 1, color = q > 0.7 ? INK : SH[rd.shade];
+      run(a, b, y, color); run(a, b, y + 1, color);
+    });
+    if (t > 112) {
+      run(3, COLS - 4, mid - 2, INK); run(3, COLS - 4, mid + 1, INK);
+      for (var c = 3; c <= COLS - 4; c += 10) { px(c, mid + 4, SH[2]); px(c, mid + 5, SH[2]); if ((c - 3) % 50 === 0) { px(c, mid + 6, SH[2]); px(c, mid + 7, SH[2]); } }
+    }
+    return t > 156;
+  } });
+
+  /* 2. mapping: reads pile up on a reference, a variant shows in every read that carries it */
+  scenes.push({ name: 'READ MAPPING', init: function () {
+    var ref = [], i; for (i = 0; i < COLS; i++) ref.push(ri(0, 3));
+    this.ref = ref; this.reads = []; this.lanes = []; this.full = 0; this.callAt = -1;
+    this.snps = [Math.floor(COLS * 0.3) + ri(-6, 6), Math.floor(COLS * 0.68) + ri(-6, 6)];
+    this.hom = [true, false];
+  }, spawn: function () {
+    var len = ri(14, 38), start = ri(-6, COLS - len + 6), rows = ROWS - TOP - 4, r, row = -1;
+    for (r = 0; r < rows; r++) { var L = this.lanes[r]; if (!L || L.every(function (s) { return start > s[1] + 1 || start + len < s[0] - 1; })) { row = r; break; } }
     if (row < 0) return false;
-    (rowsEnd[row] = rowsEnd[row] || []).push([start, start + len]);
-    var carriesAlt = rnd() < 0.5;
-    reads.push({ start: start, len: len, row: row, x: COLS + 2 + Math.floor(rnd() * 8), alt: carriesAlt });
+    (this.lanes[row] = this.lanes[row] || []).push([start, start + len]);
+    this.reads.push({ start: start, len: len, row: row, x: COLS + ri(2, 30), alt: rnd() < 0.5 });
     return true;
-  }
-  function dot(c, r, color) { if (c < 0 || c >= COLS) return; ctx.fillStyle = color; ctx.fillRect(c * CELL, r * CELL, DOT, DOT); }
-  function draw() {
-    ctx.clearRect(0, 0, cv.width, cv.height); ctx.globalAlpha = alpha;
-    for (var c = 0; c < COLS; c++) dot(c, 1, SHADE[ref[c]]);                       /* the reference */
-    ctx.fillStyle = INK; ctx.fillRect(0, 2 * CELL + 2, COLS * CELL - 1, 1);
-    reads.forEach(function (rd) {
-      for (var k = 0; k < rd.len; k++) {
-        var col = rd.start + k, at = rd.x + k, placed = rd.x === rd.start;
-        var isSnp = col === snp, base = isSnp && rd.alt ? altBase : ref[Math.max(0, Math.min(COLS - 1, col))];
-        dot(at, rd.row + 3, placed && isSnp && rd.alt && phase !== 'map' ? ALT : SHADE[base]);
+  }, frame: function (t) {
+    var me = this, ref = this.ref, k, moving = false, want = Math.floor(COLS * (ROWS - TOP - 4) / 34);
+    if (this.callAt < 0) {
+      for (k = 0; k < 7; k++) if (this.reads.length < want && !this.spawn()) this.full++;
+      if (this.full > 40) want = this.reads.length;
+    }
+    for (k = 0; k < COLS; k++) px(k, TOP, SH[ref[k]]);
+    run(0, COLS - 1, TOP + 1, INK);
+    this.reads.forEach(function (rd) {
+      if (rd.x > rd.start) { rd.x = Math.max(rd.start, rd.x - 7); moving = true; }
+      var placed = rd.x === rd.start;
+      for (var j = 0; j < rd.len; j++) {
+        var col = rd.start + j, si = me.snps.indexOf(col), isAlt = si >= 0 && (me.hom[si] || rd.alt);
+        var base = ref[col < 0 ? 0 : col >= COLS ? COLS - 1 : col];
+        px(rd.x + j, TOP + 3 + rd.row, placed && isAlt && me.callAt >= 0 ? RED : SH[isAlt ? (base + 2) % 4 : base]);
       }
     });
-    if (phase === 'call' || phase === 'hold') {
-      var on = phase === 'hold' || clock % 6 < 3;
-      if (on) { dot(snp, 0, ALT); ctx.fillStyle = ALT; ctx.fillRect(snp * CELL - 1, CELL - 1, DOT + 2, 1); ctx.fillRect(snp * CELL - 1, (ROWS) * CELL - 1, DOT + 2, 1); }
+    if (this.callAt < 0 && (this.reads.length >= want || t > 260) && !moving) this.callAt = t;
+    if (this.callAt >= 0 && ((t - this.callAt) > 20 || (t - this.callAt) % 6 < 3)) this.snps.forEach(function (c) { px(c, TOP - 2, RED); px(c, TOP - 3, RED); px(c - 1, TOP - 3, RED); px(c + 1, TOP - 3, RED); });
+    return this.callAt >= 0 && t - this.callAt > 56;
+  } });
+
+  /* 3. pangenome graph: haplotypes are threaded one after another, and bubbles open where they differ */
+  scenes.push({ name: 'PANGENOME GRAPH', init: function () {
+    var mid = Math.floor((TOP + ROWS) / 2) + 1, bubbles = [], x = ri(8, 14), sign = 1, maxH = Math.floor((ROWS - TOP) / 2) - 3;
+    while (x < COLS - 16) {
+      var w = ri(6, 30), h = Math.min(maxH, w < 10 ? ri(2, 4) : ri(4, maxH));
+      if (x + w > COLS - 6) break;
+      bubbles.push({ x0: x, x1: x + w, h: h * sign, used: false, nested: w > 20 && rnd() < 0.6 });
+      sign = -sign; x += w + ri(6, 16);
     }
+    var big = bubbles.reduce(function (a, b) { return !a || (b.x1 - b.x0) * Math.abs(b.h) > (a.x1 - a.x0) * Math.abs(a.h) ? b : a; }, null);
+    var paths = [], H = 7, hi, bi;
+    for (hi = 0; hi < H; hi++) {
+      var pts = [], cur = 2;
+      for (bi = 0; bi <= bubbles.length; bi++) {
+        var b = bubbles[bi], end = b ? b.x0 : COLS - 3, c, r;
+        for (c = cur; c < end; c++) pts.push([c, mid, 0]);
+        if (!b) break;
+        var alt = hi === 0 ? false : (hi === 1 + (bi % (H - 1)) || rnd() < 0.3), deep = alt && b.nested && rnd() < 0.5, hh = deep ? b.h + (b.h > 0 ? 3 : -3) : b.h, tag = b === big && alt ? 1 : 0;
+        if (alt) {
+          b.used = true; var s = hh > 0 ? 1 : -1;
+          for (r = mid; r !== mid + hh; r += s) pts.push([b.x0, r, tag]);
+          for (c = b.x0; c <= b.x1; c++) pts.push([c, mid + hh, tag]);
+          for (r = mid + hh; r !== mid; r -= s) pts.push([b.x1, r, tag]);
+          pts.push([b.x1, mid, 0]);
+        } else for (c = b.x0; c <= b.x1; c++) pts.push([c, mid, 0]);
+        cur = b.x1 + 1;
+      }
+      paths.push(pts);
+    }
+    this.paths = paths; this.bubbles = bubbles; this.mid = mid; this.gap = Math.max(10, Math.floor(COLS / 22)); this.speed = Math.max(6, Math.floor(COLS / 24));
+    this.total = (H - 1) * this.gap + Math.ceil(paths[0].length * 1.4 / this.speed);
+  }, frame: function (t) {
+    var me = this, mid = this.mid, fin = t > this.total;
+    this.paths.forEach(function (pts, hi) {
+      var n = Math.min(pts.length, (t - hi * me.gap) * me.speed), i, p;
+      for (i = 0; i < n; i++) { p = pts[i]; px(p[0], p[1], p[2] && fin && (t - me.total > 18 || (t - me.total) % 6 < 3) ? RED : p[1] === mid ? INK : SH[Math.min(3, 1 + (hi % 3))]); if (p[1] === mid) px(p[0], mid + 1, INK); }
+      if (n > 0 && n < pts.length) { p = pts[n - 1]; px(p[0], p[1] - 1, RED); px(p[0], p[1], RED); px(p[0] + 1, p[1], RED); px(p[0], p[1] + 1, RED); }
+    });
+    this.bubbles.forEach(function (b) {
+      [b.x0, b.x1].forEach(function (c) { if (t * me.speed > c) for (var dy = -1; dy <= 2; dy++) for (var dx = -1; dx <= 1; dx++) px(c + dx, mid + dy, INK); });
+    });
+    return t > this.total + 50;
+  } });
+
+  /* 4. GWAS: association scores along the chromosomes, with one peak above the threshold */
+  scenes.push({ name: 'GWAS', init: function () {
+    var base = ROWS - 4, H = base - TOP - 2, left = 4, right = COLS - 3, nChr = 12, pts = [], c, k;
+    var peak = left + Math.floor((right - left) * 0.57), second = left + Math.floor((right - left) * 0.21);
+    for (c = left; c <= right; c++) {
+      var chr = Math.min(nChr - 1, Math.floor((c - left) / ((right - left + 1) / nChr)));
+      if ((c - left) % Math.ceil((right - left + 1) / nChr) === 0 && c !== left) continue;      /* a gap between chromosomes */
+      for (k = 0; k < 7; k++) {
+        var h = Math.floor(-Math.log(1 - rnd() * 0.999) * H * 0.075);
+        var d = Math.abs(c - peak), d2 = Math.abs(c - second);
+        if (d < 7 && rnd() < 0.75) h = Math.max(h, Math.floor(H * (0.95 - d * 0.1) * (0.55 + rnd() * 0.45)));
+        if (d2 < 4 && rnd() < 0.6) h = Math.max(h, Math.floor(H * (0.5 - d2 * 0.07) * (0.6 + rnd() * 0.4)));
+        pts.push([c, Math.min(H, h), chr % 2]);
+      }
+    }
+    this.pts = pts; this.base = base; this.thr = Math.floor(H * 0.6); this.left = left; this.right = right; this.speed = Math.max(4, Math.floor(COLS / 40)); this.peak = peak; this.H = H;
+  }, frame: function (t) {
+    var base = this.base, thr = this.thr, shown = this.left + t * this.speed, sweep = Math.ceil((this.right - this.left) / this.speed), c, r, i;
+    for (r = TOP; r <= base; r++) px(this.left - 2, r, SH[1]);
+    run(this.left - 2, this.right, base + 1, SH[1]);
+    for (c = this.left; c <= this.right; c += 3) px(c, base - thr, FAINT);
+    for (i = 0; i < this.pts.length; i++) {
+      var p = this.pts[i]; if (p[0] > shown) break;
+      var grow = Math.min(1, (shown - p[0]) / (this.speed * 3)), h = Math.round(p[1] * grow);
+      px(p[0], base - h, h > thr ? RED : p[2] ? SH[3] : SH[1]);
+    }
+    if (t > sweep + 6 && ((t - sweep) > 26 || (t - sweep) % 6 < 3)) { for (i = -2; i <= 2; i++) px(this.peak + i, base - this.H - 3 + Math.abs(i), RED); }
+    return t > sweep + 60;
+  } });
+
+  var cur = 0, tick = 0, fade = 0, state = 'in';
+  function start(i) { cur = i % scenes.length; tick = 0; fade = 0; state = 'in'; scenes[cur].init(); }
+  function draw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.globalAlpha = state === 'in' ? Math.min(1, fade / 6) : state === 'out' ? Math.max(0, 1 - fade / 8) : 1;
+    text(scenes[cur].name, 0, 1, INK);
+    run(0, scenes[cur].name.length * 6 - 2, 10, SH[2]);
+    var done = scenes[cur].frame(tick);
     ctx.globalAlpha = 1;
+    return done;
   }
   function step() {
-    clock++;
-    if (phase === 'map') {
-      if (clock % 3 === 0 && reads.length < 60) { if (!spawn() && !spawn()) reads.length = Math.max(reads.length, 60); }
-      var moving = false;
-      reads.forEach(function (rd) { if (rd.x > rd.start) { rd.x = Math.max(rd.start, rd.x - 3); moving = true; } });
-      if (reads.length >= 60 && !moving) { phase = 'call'; clock = 0; }
-      if (clock > 400) { phase = 'call'; clock = 0; reads.forEach(function (rd) { rd.x = rd.start; }); }
-    } else if (phase === 'call') { if (clock > 24) { phase = 'hold'; clock = 0; }
-    } else if (phase === 'hold') { if (clock > 34) { phase = 'fade'; clock = 0; }
-    } else { alpha = Math.max(0, 1 - clock / 10); if (clock > 14) reset(); }
+    tick++; fade++;
+    var done = draw();
+    if (state === 'in' && fade >= 6) state = 'run';
+    if (state === 'run' && done) { state = 'out'; fade = 0; }
+    if (state === 'out' && fade > 9) start(cur + 1);
   }
-  reset();
-  if (still) { for (var i = 0; i < 500 && phase !== 'hold'; i++) step(); draw(); return; }
+  fit(); start(window.__heroScene || 0);
+  if (still) { start(2); for (var i = 0; i < 400 && !scenes[2].frame(i); i++) tick = i; state = 'run'; draw(); return; }
+  var resizeTimer = null;
+  window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (fit()) start(cur); else draw(); }, 200); });
   var last = 0;
   function loop(t) {
     requestAnimationFrame(loop);
-    if (t - last < 85) return; last = t;
+    if (t - last < 80) return; last = t;
     var home = document.querySelector('.page[data-page="home"]');
     if (document.hidden || !home || !home.classList.contains('on')) return;
-    step(); draw();
+    var bw = box.clientWidth; if (!bw) return;
+    if (Math.abs(bw - COLS * (bw < 600 ? 3 : 4)) > 8 && fit()) start(cur);
+    step();
   }
   requestAnimationFrame(loop);
 })();
