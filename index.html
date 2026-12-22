@@ -1029,7 +1029,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     S.uid = r.data.user.id; S.email = r.data.user.email; $('l-pass').value = '';
     await loadPrivate();
     var u = me(), target = (location.hash || '').slice(1);
-    if (u && (['supplies', 'calendar', 'protocols', 'profile', 'admin'].indexOf(target) < 0 || (target === 'admin' && u.role !== 'admin'))) location.hash = '#supplies';
+    if (u && (['supplies', 'calendar', 'protocols', 'profile', 'admin'].indexOf(target) < 0 || (target === 'admin' && u.role !== 'admin'))) location.hash = '#home';
+    else if (!u && (acct(S.uid) || {}).status === 'alumni') location.hash = '#home';
     renderAll();
   });
   onSubmit('signup-form', async function (form) {
