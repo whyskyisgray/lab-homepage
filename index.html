@@ -101,9 +101,9 @@ nav.main .dd-menu a[aria-current="page"] { font-weight: 600; }
 .banner { background: linear-gradient(120deg, #e8e8ed 0%, #f5f5f7 55%, #dcdce1 100%); border-bottom: 1px solid var(--gray-2); }
 .banner .wrap { padding-top: 84px; padding-bottom: 40px; }
 .banner.sub .wrap { padding-top: 56px; padding-bottom: 32px; }
-.banner.hero .wrap { padding-top: 28px; padding-bottom: 22px; }
+.banner.hero .wrap { padding-top: 24px; padding-bottom: 18px; }
 .banner.hero .small { margin-bottom: 10px; }
-#hero-box { width: 100%; min-height: 86px; overflow: hidden; }
+#hero-box { width: 100%; min-height: 90px; overflow: hidden; }
 #hero-art { display: block; pointer-events: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .banner .small { font-size: 14px; color: var(--gray-text); margin: 0 0 6px; }
@@ -466,7 +466,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       <div class="wrap">
         <h1 class="sr-only">Plant Bioinformatics Lab.</h1>
         <p class="small" id="ct-home_tagline">Department of Applied Plant Sciences, Kangwon National University</p>
-        <div id="hero-box"><canvas id="hero-art" width="1140" height="129" role="img" aria-label="Pixel animation: a researcher collects wild plants, grows them in a field plot, samples and sequences them, and studies their genomes until the plants flower"></canvas></div>
+        <div id="hero-box"><canvas id="hero-art" width="1140" height="90" role="img" aria-label="Pixel animation: a researcher collects wild plants, sows and tends them in a field plot, brings samples back to sequence and analyse at a computer, and crosses two parents into a better variety"></canvas></div>
       </div>
     </div>
     <section class="sec">
@@ -2324,8 +2324,9 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 })();
 </script>
 <script>
-/* Home banner: a pixel-art story. A researcher collects wild plants, grows them in a field plot, samples and sequences them,
-   then studies them: assembly, a pangenome graph built by merging genomes, RNA-seq, methylation, population structure, GWAS.
+/* Home banner: a pixel-art story. A researcher collects wild plants, walks into the plot to sow and tend them, brings samples
+   back to the sequencer, and studies them: assembly, a pangenome graph built by merging genomes, differential expression,
+   methylation, population structure, a predicted protein structure, GWAS. In the end two parents are crossed into a better variety.
    Everything is a function of the tick T, so any frame can be drawn on its own. */
 (function () {
   var cv = document.getElementById('hero-art'); if (!cv || !cv.getContext) return;
@@ -2337,7 +2338,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var PAL = { k: INK, d: SH[3], m: SH[2], l: SH[1], f: SH[0], w: WHITE, r: RED, y: '#ecc866', Y: '#d4a83f', b: '#6b4a34', s: '#f6cfa6', p: '#f29aa5',
     g: '#4f8f7a', G: '#3d7362', o: '#e08a3c', u: '#4a5d8f', n: '#5a3f2e', c: '#7fb2e5', q: '#5aa469' };
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var COLS = 0, ROWS = 43, cell = 3, dot = 2, G = 39, CX = 16, X0 = 62, X1 = 0, DW = 0, AH = 0;
+  var COLS = 0, ROWS = 45, cell = 2, dot = 1, G = 41, CX = 14, X0 = 70, X1 = 0, DW = 0, AH = 0;
   var seed = 11; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
   function ri(a, b) { return a + Math.floor(rnd() * (b - a + 1)); }
   function ease(p) { p = p < 0 ? 0 : p > 1 ? 1 : p; return p * p * (3 - 2 * p); }
@@ -2345,9 +2346,9 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   function hash(n) { var x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); }
 
   function fit() {
-    var w = box.clientWidth || 960, dpr = Math.min(window.devicePixelRatio || 1, 3), css = w < 520 ? 2 : 3;
+    var w = box.clientWidth || 960, dpr = Math.min(window.devicePixelRatio || 1, 3), css = 2;
     var cols = Math.max(120, Math.floor(w / css));
-    cell = Math.max(2, Math.round(css * dpr)); dot = cell - Math.max(1, Math.round(dpr * 0.6));
+    cell = Math.max(2, Math.round(css * dpr)); dot = cell <= 2 ? cell : cell - Math.max(1, Math.round(dpr * 0.5));
     var changed = cols !== COLS; COLS = cols; G = ROWS - 4; X1 = COLS - 3; DW = X1 - X0 + 1; AH = G - 2;
     cv.width = COLS * cell; cv.height = ROWS * cell; cv.style.width = (COLS * css) + 'px'; cv.style.height = (ROWS * css) + 'px';
     return changed;
@@ -2363,13 +2364,39 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   var TORSO = ['....kggogg', '...kgggogg', '..kgkggogg', '..kgkggggg', '..kskggggg', '...kkggggG', '....kggggG', '....kuuuuu', '....kuuuuu'];
   var LEG = ['....kuuuk.', '....kuuuk.', '....kuuuk.', '...knnnnk.', '...kkkkkk.'];
   function half(rows, x, y, side) { for (var r = 0; r < rows.length; r++) for (var c = 0; c < 10; c++) { var ch = rows[r].charAt(c); if (ch !== '.') px(side ? x + 19 - c : x + c, y + r, PAL[ch]); } }
+  /* the same researcher seen from the side, for walking: 16 x 30, facing right */
+  var SIDE = ['....kkkkkk......', '...kyyyyyyk.....', '..kyyyyyyyyk....', '..kyyyyyyyyk....', '..krrrrrrrrk....', '.kyyyyyyyyyykkk.', 'kyyyyyyyyyyyyyYk', '.kkkkkkkkkkkkkk.',
+    '...kbbbsssssk...', '...kbbssssssk...', '...kbbsssksssk..', '...kbbsssksssk..', '...kbssssspsk...', '...kbsssssssk...', '....kssssssk....', '.....kkkkkk.....',
+    '..kkkkgggggk....', '.koookgggggk....', '.koookggGggk....', '.koookggGggk....', '.koookggGsgk....', '.kkkkkgggskk....', '.....kgggggk....', '.....kuuuuuk....', '.....kuuuuuk....'];
+  var STRIDE = ['....kuuk.kuuk...', '...kuuk...kuuk..', '..kuuk.....kuuk.', '.knnnk.....knnnk', '.kkkkk.....kkkkk'];
+  var PASS = ['......kuuuuk....', '......kuuuk.....', '......kuuuk.....', '......knnnnk....', '......kkkkkk....'];
+  function flip(rows, x, y, dir) { for (var r = 0; r < rows.length; r++) for (var c = 0; c < rows[r].length; c++) { var ch = rows[r].charAt(c); if (ch !== '.') px(dir > 0 ? x + c : x + 15 - c, y + r, PAL[ch]); } }
+  function walker(x, feet, dir, frame, mark) {
+    var y = feet - 30 + (frame ? 0 : 1);
+    flip(SIDE, x, y, dir); flip(frame ? STRIDE : PASS, x, y + 25, dir);
+    if (mark) { var mx = dir > 0 ? x + 17 : x - 3; for (var i = 0; i < 4; i++) { px(mx, y + 1 + i, RED); px(mx + 1, y + 1 + i, RED); } px(mx, y + 6, RED); px(mx + 1, y + 6, RED); }
+  }
+  /* at the bench she sits side-on at a computer and types while the analyses run */
+  var DESK = ['...kkkkkkkkk', '...kccccccck', '...kccccccck', '...kccccccck', '...kccccccck', '...kkkkkkkkk', 'mmmmm..kk...', 'kkkkkkkkkkkk', '.k........k.', '.k........k.', '.k........k.', '.k........k.', '.k........k.', '.k........k.'];
+  var SITLEG = ['.....kuuuuuuk...', '.....kkkkkuuk...', '........knnnk...'];
+  function desk(x, T, busy) {
+    sprite(DESK, x, G - DESK.length);
+    if (busy) { for (var r = 0; r < 4; r++) { var n = 2 + Math.floor(hash(r * 7 + Math.floor(T / 3)) * 5); run(x + 4, x + 3 + n, G - 13 + r, r === Math.floor(T / 4) % 4 ? WHITE : '#3f6fa8'); } }
+  }
+  function typist(x, feet, T) {
+    var y = feet - 28;
+    run(x + 3, x + 10, feet - 3, INK); px(x + 4, feet - 2, INK); px(x + 4, feet - 1, INK); px(x + 9, feet - 2, INK); px(x + 9, feet - 1, INK);   /* a stool */
+    flip(SIDE, x, y, 1); flip(SITLEG, x, y + 25, 1);
+    var tap = Math.floor(T / 2) % 2;                                                              /* forearms out to the keyboard, fingers tapping */
+    run(x + 11, x + 15, y + 20, PAL.g); px(x + 16, y + 20 - tap, PAL.s); px(x + 17, y + 20 - (1 - tap), PAL.s); px(x + 16, y + 21, INK); px(x + 15, y + 21, INK);
+    if (T % 50 < 2) { px(x + 9, y + 10, PAL.s); }
+  }
   function person(x, feet, o) {
     o = o || {}; var y = feet - 30 - (o.jump || 0) + (o.kneel ? 3 : 0) + (o.bob || 0);
     half(HEAD, x, y, 0); half(HEAD, x, y, 1); half(TORSO, x, y + 16, 0); half(TORSO, x, y + 16, 1);
     if (o.kneel) { half(LEG.slice(3), x, y + 25, 0); half(LEG.slice(3), x, y + 25, 1); }
-    else { half(LEG, x, y + 25 - (o.step === 1 ? 1 : 0), 0); half(LEG, x, y + 25 - (o.step === 2 ? 1 : 0), 1); }
-    if (o.blink) { px(x + 6, y + 10, PAL.s); px(x + 13, y + 10, PAL.s); }
-    if (o.mark) { for (var i = 0; i < 4; i++) { px(x + 22, y + 1 + i, RED); px(x + 23, y + 1 + i, RED); } px(x + 22, y + 6, RED); px(x + 23, y + 6, RED); }
+    else { half(LEG, x, y + 25, 0); half(LEG, x, y + 25, 1); }
+    if (o.blink) { px(x + 6, y + 10, PAL.s); px(x + 13, y + 10, PAL.s); px(x + 6, y + 11, PAL.s); px(x + 13, y + 11, PAL.s); px(x + 6, y + 11, INK); px(x + 13, y + 11, INK); }
     if (o.heart) { var hx = x + 22, hy = y + 1; ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'].forEach(function (row, r) { for (var c = 0; c < 5; c++) if (row.charAt(c) === 'r') px(hx + c, hy + r, '#e8607a'); }); }
   }
   var MACHINE = ['..kkkkkkkkkk..', '.kffffffffffk.', '.kfkkkkkkfqfk.', '.kfkcccckfffk.', '.kfkcccckfqfk.', '.kfkkkkkkfffk.', '.kffffffffffk.', '.kkkkkkkkkkkk.', '..kk......kk..'];
@@ -2380,7 +2407,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     { n: [6, 8], spread: 110, len: [8, 15], droop: 0.09, every: 99, leaf: [0, 0], green: ['#8c9a45', '#a8a34a'], stem: '#8c9a45', fl: ACC[1], fs: 1 },  /* arching grass, amber heads */
     { n: [5, 6], spread: 150, len: [5, 8], droop: 0.12, every: 2, leaf: [2, 3], green: ['#4f7f5b', '#6f9a63'], stem: '#4f7f5b', fl: ACC[2], fs: 2, spike: 12 }, /* rosette with a purple spike */
     { n: [3, 4], spread: 90, len: [10, 14], droop: 0.14, every: 2, leaf: [2, 3], green: ['#6f8f4a', '#8aa35a'], stem: '#5f6f3f', fl: ACC[3], fs: 1 },   /* drooping branches, blue flowers */
-    { n: [3, 4], spread: 70, len: [9, 13], droop: 0.04, every: 4, leaf: [3, 5], green: ['#5a8f5a', '#7fae6a'], stem: '#4f7a4f', fl: '#ffffff', fs: 2, eye: ACC[1] } /* broad leaves, white daisies */
+    { n: [3, 4], spread: 70, len: [9, 13], droop: 0.04, every: 4, leaf: [3, 5], green: ['#5a8f5a', '#7fae6a'], stem: '#4f7a4f', fl: '#ffffff', fs: 2, eye: ACC[1] }, /* broad leaves, white daisies */
+    { n: [6, 7], spread: 95, len: [17, 22], droop: 0.035, every: 3, leaf: [4, 6], green: ['#3f8f4f', '#6fb86a'], stem: '#2f6f3f', fl: '#e8607a', fs: 2, eye: '#f2d13a' }  /* the new variety: taller, fuller, more flowers */
   ];
   function makePlant(kind) {
     var K = KINDS[kind], n = ri(K.n[0], K.n[1]), pts = [], b, maxLen = K.len[1];
@@ -2412,19 +2440,21 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   /* stage 0..1 grows the plant from the ground up; bloom 0 none, 1 buds, 2 open flowers */
   function plant(pts, x, stage, bloom) { for (var i = 0; i < pts.length; i++) { var p = pts[i]; if (p[4] ? (stage >= 1 && bloom >= p[4]) : p[3] <= stage) px(x + p[0], G - 1 + p[1], p[2]); } }
 
-  var st = null;
-  var T_COLLECT = 104, T_PLANT = 64, T_SAMPLE = 44, T_ASM = 104, T_PAN = 124, T_RNA = 84, T_EPI = 84, T_POP = 92, T_GWAS = 76, T_EUREKA = 56, T_OUT = 8;
-  var B_PLANT = T_COLLECT, B_SAMPLE = B_PLANT + T_PLANT, B_ASM = B_SAMPLE + T_SAMPLE, B_PAN = B_ASM + T_ASM, B_RNA = B_PAN + T_PAN, B_EPI = B_RNA + T_RNA,
-    B_POP = B_EPI + T_EPI, B_GWAS = B_POP + T_POP, B_EUREKA = B_GWAS + T_GWAS, B_OUT = B_EUREKA + T_EUREKA, T_ALL = B_OUT + T_OUT;
-  var MX = 40;                                                    /* where the sequencer stands */
+  var st = null, MX = 52, DESKX = 32;                                        /* MX: where the sequencer stands */
+  var T_ASM = 96, T_PAN = 118, T_RNA = 96, T_EPI = 76, T_POP = 84, T_AF = 92, T_GWAS = 70, T_BREED = 112, T_OUT = 8;
 
   function build() {
-    var i, k, c, s = {};
-    s.hills = [[ri(14, 18), ri(3, 5), ri(30, 46), rnd() * 6], [ri(20, 24), ri(2, 4), ri(18, 28), rnd() * 6]];
+    var i, k, c, s = {}, L = {};
+    s.xr = X1 - 24;                                             /* the far end of the plot */
+    L.COLLECT = 76; L.SOW = L.COLLECT + 8; L.pass = Math.ceil((s.xr - CX) / 7); L.WORK = L.SOW + L.pass; L.BACK = L.WORK + 28; L.LOAD = L.BACK + L.pass;
+    L.ASM = L.LOAD + 22; L.PAN = L.ASM + T_ASM; L.RNA = L.PAN + T_PAN; L.EPI = L.RNA + T_RNA; L.POP = L.EPI + T_EPI; L.AF = L.POP + T_POP; L.GWAS = L.AF + T_AF;
+    L.BREED = L.GWAS + T_GWAS; L.OUT = L.BREED + T_BREED; L.ALL = L.OUT + T_OUT; s.tl = L;
     s.clouds = []; for (i = ri(20, 60); i < COLS + 260; i += ri(50, 96)) s.clouds.push([i, ri(2, 7), ri(8, 14)]);
-    s.wild = []; for (i = 0; i < 5; i++) s.wild.push({ wx: 92 + i * 34 + ri(-3, 3), pts: makePlant(i) });
-    var step = Math.max(15, Math.min(19, Math.floor(DW / 9))), np = Math.max(4, Math.floor((DW - 8) / step));
-    s.plots = []; for (i = 0; i < np; i++) s.plots.push({ x: X0 + 8 + Math.round(i * (DW - 16) / Math.max(1, np - 1)), kind: i % 5, pts: makePlant(i % 5) });
+    s.wild = []; for (i = 0; i < 5; i++) s.wild.push({ wx: 96 + i * 36 + ri(-3, 3), pts: makePlant(i) });
+    var step = Math.max(18, Math.min(24, Math.floor(DW / 9))), np = Math.max(4, Math.floor((DW - 8) / step));
+    s.plots = []; for (i = 0; i < np; i++) s.plots.push({ x: X0 + 10 + Math.round(i * (DW - 44) / Math.max(1, np - 1)), kind: i % 5, pts: makePlant(i % 5) });
+    s.elite = Math.floor(np / 2); s.plots[s.elite].pts = makePlant(5); s.plots[s.elite].isElite = true;
+    s.pa = Math.max(0, s.elite - 2); s.pb = Math.min(np - 1, s.elite + 2);
     s.genome = []; for (i = 0; i < DW; i++) s.genome.push(ri(0, 3));
 
     /* assembly */
@@ -2445,19 +2475,29 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       bub.push({ x0: x, x1: x + w, off: sign * ri(5, Math.min(11, mid - 5)), car: car }); sign = -sign; x += w + ri(7, 16); }
     s.bub = bub;
 
-    /* RNA-seq: a gene with exons, reads rising from below, some of them spliced */
-    var ex = [], gx = ri(4, 10); while (gx < DW - 14) { var ew = ri(10, 26); if (gx + ew > DW - 3) ew = DW - 3 - gx; if (ew < 6) break; ex.push([gx, gx + ew, rnd() < 0.2 ? 0.25 : 0.6 + rnd() * 0.4]); gx += ew + ri(8, 20); }
-    var rr = [], lanesR = [], tries = 0, wantR = Math.floor(DW * 0.9);
-    while (rr.length < wantR && tries < wantR * 8) {
-      tries++; var e = ri(0, ex.length - 1), E = ex[e]; if (rnd() > E[2]) continue;
-      var l1 = ri(5, 11), sx = ri(E[0], Math.max(E[0], E[1] - l1)), parts = [[sx, Math.min(E[1], sx + l1)]];
-      if (rnd() < 0.3 && e < ex.length - 1) { parts = [[Math.max(E[0], E[1] - ri(3, 7)), E[1]], [ex[e + 1][0], Math.min(ex[e + 1][1], ex[e + 1][0] + ri(3, 7))]]; }
-      var lo = parts[0][0], hi = parts[parts.length - 1][1], row = -1;
-      for (k = 0; k < AH - 12; k++) { var L = lanesR[k]; if (!L || L.every(function (seg) { return lo > seg[1] + 1 || hi < seg[0] - 1; })) { row = k; break; } }
-      if (row < 0) continue; (lanesR[row] = lanesR[row] || []).push([lo, hi]); rr.push({ parts: parts, row: row });
+    /* RNA-seq: two conditions per gene, and a volcano plot of the differences */
+    var rw = Math.floor(DW * 0.62), gstep = 16, ng = Math.max(3, Math.floor((rw - 6) / gstep)), genes = [];
+    for (i = 0; i < ng; i++) {
+      var ga = ri(9, AH - 14), de = i === 1 || i === ng - 2 || rnd() < 0.3, up = i === 1 ? true : i === ng - 2 ? false : rnd() < 0.5;
+      genes.push({ a: ga, b: de ? (up ? Math.min(AH - 8, Math.round(ga * ri(18, 26) / 10)) : Math.max(3, Math.round(ga / ri(2, 3)))) : Math.max(3, ga + ri(-2, 2)), de: de });
+      if (de && genes[i].b <= genes[i].a && up) genes[i].a = Math.max(4, Math.round(genes[i].b / 2));
     }
-    rr.forEach(function (r, j) { r.delay = j * (46 / rr.length) + ri(0, 4); });
-    s.ex = ex; s.rna = rr; s.lowExon = ex.reduce(function (p, q) { return q[2] < p[2] ? q : p; }, ex[0]);
+    var vol = []; for (i = 0; i < 130; i++) { var vx = (rnd() + rnd() + rnd() - 1.5) / 1.5, vy = Math.min(1, vx * vx * 1.15 + rnd() * rnd() * 0.3); vol.push([vx, vy, Math.abs(vx) > 0.42 && vy > 0.38 ? (vx > 0 ? 1 : -1) : 0]); }
+    s.genes = genes; s.rw = rw; s.gstep = gstep; s.vol = vol;
+
+    /* a protein: residues in a line, then folded into helices and strands */
+    var res = [];
+    function add(x, y, z, conf) { res.push([x, y, z, conf]); }
+    for (i = 0; i < 18; i++) add(-27 + i * 1.1, -9 + 3 * Math.sin(i * 1.15), 3 * Math.cos(i * 1.15), i < 3 ? 3 : 0);          /* helix */
+    for (i = 1; i <= 5; i++) add(-8 + i * 1.6, -9 + i * 2.2, 0, 1 + (i % 2));                                                /* loop */
+    for (i = 0; i < 13; i++) add(1 + i * 2, 2, -2, 0);                                                                       /* strand */
+    for (i = 1; i <= 3; i++) add(26 + (i < 3 ? 1 : 0), 2 + i * 1.6, 0, 1);
+    for (i = 0; i < 13; i++) add(25 - i * 2, 7, 2, 0);
+    for (i = 1; i <= 3; i++) add(0 - (i < 3 ? 1 : 0), 7 + i * 1.6, 0, 1);
+    for (i = 0; i < 10; i++) add(1 + i * 2, 12, -2, 0);
+    for (i = 1; i <= 4; i++) add(20 + i * 1.5, 12 - i * 1.2, 0, 2);
+    for (i = 0; i < 15; i++) add(25 - i * 1.1, -2 + 3 * Math.sin(i * 1.15) - (i > 10 ? (i - 10) * 0.8 : 0), 3 * Math.cos(i * 1.15) + 3, i > 11 ? 3 : 0);  /* helix */
+    s.res = res;
 
     /* methylation: three plants, the same sites, one region where they differ */
     var sites = []; for (c = ri(3, 6); c < DW - 3; c += ri(4, 7)) sites.push(c);
@@ -2489,13 +2529,11 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
 
   /* ---------- the field ---------- */
-  function scroll(T) { return 2 * Math.min(T, T_COLLECT); }
   function field(T, dim) {
-    var s = st, sc = scroll(T), FX = 2 * T_COLLECT + X0, c, i, keep = ctx.globalAlpha;
-    var far = T < B_ASM ? 1 : T >= B_EUREKA ? Math.min(1, (T - B_EUREKA) / 10) : Math.max(0, 1 - (T - B_ASM) / 12);
+    var s = st, L = s.tl, sc = 3 * Math.min(T, L.COLLECT), FX = 3 * L.COLLECT + X0, c, i, keep = ctx.globalAlpha, xr = s.xr;
+    var far = T < L.ASM ? 1 : T >= L.BREED ? Math.min(1, (T - L.BREED) / 10) : Math.max(0, 1 - (T - L.ASM) / 12);
     if (far > 0) {
       ctx.globalAlpha = keep * far;
-      s.hills.forEach(function (h, k) { for (c = 0; c < COLS; c++) { var y = Math.round(h[0] + h[1] * Math.sin((c + sc / (4 - k)) / h[2] + h[3])); px(c, y, SH[0]); } });
       s.clouds.forEach(function (cl) { var x = cl[0] - Math.floor(sc / 3) - Math.floor(T / 16); run(x + 2, x + cl[2] - 3, cl[1], WHITE); run(x, x + cl[2], cl[1] + 1, WHITE); run(x + 1, x + cl[2] - 1, cl[1] + 2, WHITE); });
       ctx.globalAlpha = keep;
     }
@@ -2506,42 +2544,70 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       if (tilled) { px(c, G + 1, (wx % 4 < 2) ? '#6b4a34' : '#7a563e'); if (wx % 7 === 0) px(c, G + 2, '#6b4a34'); }
       else { var h = hash(wx); if (h < 0.16) { px(c, G - 1, '#94a04e'); if (h < 0.06) px(c, G - 2, '#7a8b3f'); if (h < 0.02) px(c + 1, G - 2, '#a8a34a'); } if (hash(wx + 0.5) < 0.2) px(c, G + 1 + Math.floor(hash(wx + 0.7) * 2), SH[0]); }
     }
+
+    /* where the researcher is and what she is doing */
+    var who = { x: CX, side: false, dir: 1, o: {} }, u;
+    if (T < L.COLLECT) { who.side = true; s.wild.forEach(function (wp) { var tp = Math.round((wp.wx - CX - 22) / 3); if (T >= tp - 3 && T < tp + 4) who.mark = true; }); }
+    else if (T < L.SOW) { who.o.bob = 0; }
+    else if (T < L.WORK) { who.side = true; who.x = Math.min(xr, CX + 7 * (T - L.SOW)); }
+    else if (T < L.BACK) { who.x = xr - 2; who.o.kneel = (T - L.WORK) % 8 < 4; }
+    else if (T < L.LOAD) { who.side = true; who.dir = -1; who.x = Math.max(CX, xr - 7 * (T - L.BACK)); }
+    else if (T < L.ASM) { who.o.bob = Math.floor(T / 3) % 2; }
+    else if (T >= L.BREED + 92) { u = T - L.BREED - 92; who.o.jump = Math.floor(u / 4) % 3 === 1 ? 3 : 0; who.o.heart = true; }
+    who.o.blink = T % 50 < 2;
+    var inPlot = T >= L.SOW && T < L.LOAD;
+    var typing = T >= L.ASM && T < L.BREED + 4;
+    function drawWho() { if (typing) typist(CX, G, T); else if (who.side) walker(who.x, G, who.dir, Math.floor(T / 2) % 2, who.mark); else person(who.x, G, who.o); }
+    if (inPlot) drawWho();                                       /* she walks behind the plants, inside the plot */
+
     ctx.globalAlpha = keep * dim;
     /* wild plants, each one taken as she walks past */
-    s.wild.forEach(function (wp, k) {
-      var tPick = Math.round((wp.wx - CX - 24) / 2), x = wp.wx - sc;
+    s.wild.forEach(function (wp) {
+      var tPick = Math.round((wp.wx - CX - 22) / 3), x = wp.wx - sc;
       if (T < tPick) plant(wp.pts, x, 1, 2);
-      else if (T < tPick + 8) { var p = (T - tPick) / 8, fx = Math.round(lerp(x, CX + 10, p)), lift = Math.round(Math.sin(p * Math.PI) * 9 + p * 12); ctx.save(); ctx.translate(0, -lift * cell); plant(wp.pts, fx, 1 - p * 0.7, 2); ctx.restore(); }
+      else if (T < tPick + 7) { var p = (T - tPick) / 7, fx = Math.round(lerp(x, CX + 4, p)), lift = Math.round(Math.sin(p * Math.PI) * 9 + p * 12); ctx.save(); ctx.translate(0, -lift * cell); plant(wp.pts, fx, 1 - p * 0.7, 2); ctx.restore(); }
     });
-    /* the plot: seeds fly out, plants grow, and at the end they flower */
-    if (T >= B_PLANT) s.plots.forEach(function (pl, j) {
-      var t0 = B_PLANT + 4 + j * (22 / s.plots.length), u = T - t0;
+    /* the plot: sown as she passes, grown by the time she turns back, sampled on the way out */
+    var b = T - L.BREED;
+    if (T >= L.SOW) s.plots.forEach(function (pl, j) {
+      if (pl.isElite) return;
+      var ts = L.SOW + Math.ceil((pl.x - 8 - CX) / 7); u = T - ts;
       if (u < 0) return;
-      if (u < 10) { var q = u / 10; px(Math.round(lerp(CX + 10, pl.x, q)), Math.round(lerp(G - 16, G - 1, q) - Math.sin(q * Math.PI) * 14), ACC[pl.kind]); return; }
-      var stage = Math.min(1, (u - 10) / 26), bloom = T >= B_EUREKA + 6 + (j % 5) * 2 ? 2 : stage >= 1 ? 1 : 0;
+      if (u < 4) { px(pl.x, G - 12 + u * 3, ACC[pl.kind]); return; }
+      var stage = Math.min(1, (u - 3) / Math.max(12, L.BACK - 6 - ts)), bloom = b >= 96 + (j % 5) * 2 ? 2 : stage >= 1 ? 1 : 0;
       plant(pl.pts, pl.x, stage, bloom);
       px(pl.x, G, '#5a3f2e'); px(pl.x - 1, G, '#6b4a34'); px(pl.x + 1, G, '#6b4a34');
+      var tb = L.BACK + Math.ceil((xr + 8 - pl.x) / 7), v = T - tb;
+      if (v >= 0 && v < 6) { var q = v / 6, lx = Math.round(lerp(pl.x, who.x + 12, q)), ly = Math.round(lerp(G - 9, G - 13, q) - Math.sin(q * Math.PI) * 5); px(lx, ly, KINDS[pl.kind].green[0]); px(lx + 1, ly, KINDS[pl.kind].green[1]); px(lx, ly - 1, ACC[pl.kind]); }
+      if (v >= 0) { px(pl.x + 2, G - 3, WHITE); px(pl.x + 3, G - 3, WHITE); px(pl.x + 2, G - 2, WHITE); px(pl.x + 3, G - 2, ACC[pl.kind]); }   /* a label stays on each sampled plant */
     });
-    /* sampling: a piece of leaf from every plant goes to the sequencer */
-    if (T >= B_SAMPLE && T < B_ASM) s.plots.forEach(function (pl, j) {
-      var u = T - B_SAMPLE - 4 - j * (20 / s.plots.length); if (u < 0 || u > 12) return;
-      var q = u / 12, fx = Math.round(lerp(pl.x, MX + 6, q)), fy = Math.round(lerp(G - 8, G - 7, q) - Math.sin(q * Math.PI) * (8 + j % 3 * 3));
-      px(fx, fy, KINDS[pl.kind].green[0]); px(fx + 1, fy, KINDS[pl.kind].green[1]); px(fx, fy - 1, ACC[pl.kind]);
-    });
+    /* tending: water over the nearest rows while she works at the far end */
+    if (T >= L.WORK && T < L.BACK) for (i = 0; i < 9; i++) { var wt = (T - L.WORK + i * 3) % 9, dx = xr - 4 - i * 6 - wt; px(dx, G - 17 + wt * 2 - Math.round(Math.sin(wt / 9 * Math.PI) * 4), '#5b8fd6'); }
+
+    /* breeding: two chosen parents are crossed, and the seed grows into the new variety */
+    if (b >= 0) {
+      var A = s.plots[s.pa], B = s.plots[s.pb], E = s.plots[s.elite], ring = b < 60 && (b > 30 || b % 6 < 3);
+      if (b >= 6 && ring) [A, B].forEach(function (pp) { run(pp.x - 3, pp.x + 3, G - 22, RED); px(pp.x - 4, G - 21, RED); px(pp.x + 4, G - 21, RED); px(pp.x, G - 20, RED); });
+      for (i = 0; i < 4; i++) { var pt = (b - 16 - i * 5) / 16; if (pt > 0 && pt < 1) { px(Math.round(lerp(A.x, B.x, pt)), Math.round(G - 16 - Math.sin(pt * Math.PI) * 12), '#f2d13a'); px(Math.round(lerp(B.x, A.x, pt)), Math.round(G - 15 - Math.sin(pt * Math.PI) * 9), '#f2d13a'); } }
+      var sd = (b - 42) / 12; if (sd > 0 && sd < 1) { var sx2 = Math.round(lerp(B.x, E.x, sd)), sy2 = Math.round(lerp(G - 14, G - 1, sd) - Math.sin(sd * Math.PI) * 8); px(sx2, sy2, '#b5651d'); px(sx2 + 1, sy2, '#8a4a12'); }
+      if (b >= 54) {
+        plant(E.pts, E.x, Math.min(1, (b - 54) / 32), b >= 88 ? 2 : 1);
+        px(E.x, G, '#5a3f2e'); px(E.x - 1, G, '#6b4a34'); px(E.x + 1, G, '#6b4a34');
+        if (b >= 90) for (i = 0; i < 8; i++) { var ph = (b + i * 5) % 14; if (ph < 7) { var kx = E.x + Math.round((hash(i + 1) - 0.5) * 34), ky = G - 6 - Math.round(hash(i + 9) * 24); px(kx, ky, '#f2d13a'); if (ph < 4) { px(kx - 1, ky, '#f2d13a'); px(kx + 1, ky, '#f2d13a'); px(kx, ky - 1, '#f2d13a'); px(kx, ky + 1, '#f2d13a'); } } }
+      }
+    }
     ctx.globalAlpha = keep;
 
     /* the sequencer comes into view with the plot */
-    var mx = MX + (2 * T_COLLECT - sc);
-    if (mx < COLS) { sprite(MACHINE, mx, G - MACHINE.length); if (T >= B_SAMPLE) { var on = Math.floor(T / 2) % 2; px(mx + 10, G - 7, on ? '#5aa469' : SH[1]); px(mx + 10, G - 5, on ? SH[1] : '#e0a93b'); var sx = Math.floor(T / 2) % 4; px(mx + 4 + sx, G - 6 + (Math.floor(T / 3) % 2), WHITE); } }
-
-    /* the researcher */
-    var walking = T < T_COLLECT, o = {};
-    if (walking) { o.step = 1 + Math.floor(T / 3) % 2; o.bob = Math.floor(T / 3) % 2; s.wild.forEach(function (wp) { var tp = Math.round((wp.wx - CX - 24) / 2); if (T >= tp - 4 && T < tp + 4) o.mark = true; }); }
-    else if (T < B_PLANT + 30) { o.kneel = (T - B_PLANT) % 8 < 4; }
-    else if (T >= B_SAMPLE && T < B_ASM) { o.bob = Math.floor(T / 4) % 2; }
-    else if (T >= B_EUREKA) { o.jump = (T - B_EUREKA) < 40 && Math.floor((T - B_EUREKA) / 4) % 3 === 1 ? 3 : 0; o.heart = (T - B_EUREKA) > 4; }
-    o.blink = T % 46 < 2;
-    person(CX, G, o);
+    var mx = MX + (3 * L.COLLECT - sc);
+    if (mx < COLS) {
+      sprite(MACHINE, mx, G - MACHINE.length);
+      if (T >= L.LOAD) { var on = Math.floor(T / 2) % 2; px(mx + 10, G - 7, on ? '#5aa469' : SH[1]); px(mx + 10, G - 5, on ? SH[1] : '#e0a93b'); px(mx + 4 + Math.floor(T / 2) % 4, G - 6 + (Math.floor(T / 3) % 2), WHITE); }
+    }
+    if (mx - (MX - DESKX) < COLS) desk(mx - (MX - DESKX), T, typing);
+    /* back at the bench, the samples go from the pack into the sequencer */
+    if (T >= L.LOAD && T < L.ASM) for (i = 0; i < 6; i++) { var lt = (T - L.LOAD - 2 - i * 2.5) / 9; if (lt > 0 && lt < 1) { var qx = Math.round(lerp(CX + 14, MX + 6, lt)), qy = Math.round(lerp(G - 12, G - 8, lt) - Math.sin(lt * Math.PI) * 16); px(qx, qy, ACC[i % 5]); px(qx, qy + 1, WHITE); } }
+    if (!inPlot) drawWho();
   }
 
   /* ---------- the analyses, all drawn inside X0..X1, rows 1..AH ---------- */
@@ -2585,19 +2651,54 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     }
   }
 
-  /* RNA-seq: reads rise from the ground and settle under the exons they came from */
+  /* RNA-seq: for every gene, reads from two conditions stack up side by side; genes that differ are flagged and land on a volcano plot */
   function rnaseq(t) {
-    var s = st, teal = '#3f9f93', pale = '#9fd3cb';
-    run(X0 + 1, X1 - 1, 3, SH[1]);
-    s.ex.forEach(function (e) { for (var r = 2; r <= 4; r++) run(X0 + e[0], X0 + e[1], r, INK); });
-    for (var a = X0 + 3; a < X1 - 3; a += 9) { px(a, 3, SH[1]); px(a - 1, 2, SH[1]); px(a - 1, 4, SH[1]); }
-    s.rna.forEach(function (r) {
-      if (t < r.delay) return;
-      var target = 7 + r.row, y = Math.max(target, Math.round(AH + 2 - (t - r.delay) * 3)); if (y > AH) return;
-      r.parts.forEach(function (pt) { run(X0 + pt[0], X0 + pt[1], y, teal); });
-      if (r.parts.length > 1) for (var c = r.parts[0][1] + 1; c < r.parts[1][0]; c += 2) px(X0 + c, y, pale);
+    var s = st, teal = '#3f9f93', orange = '#e08a3c', blue = '#4f86c6', base = AH - 2, r;
+    run(X0 + 1, X0 + s.rw, base + 1, SH[1]);
+    s.genes.forEach(function (g, j) {
+      var gx = X0 + 4 + j * s.gstep; run(gx, gx + 10, base + 2, INK);
+      [g.a, g.b].forEach(function (level, c2) {
+        for (r = 0; r < level; r++) { var d = j * 2 + r * 1.1 + c2 * 3; if (t < d) break; var y = Math.max(base - r, Math.round(AH + 2 - (t - d) * 3)); if (y <= AH) run(gx + c2 * 6, gx + c2 * 6 + 4, y, c2 ? orange : teal); }
+      });
+      if (g.de && t > 56 && (t > 68 || t % 6 < 3)) {
+        var up = g.b > g.a, ax = gx + 5, ay = base - Math.max(g.a, g.b) - 5, colr = up ? RED : blue;
+        if (up) { px(ax, ay, colr); run(ax - 1, ax + 1, ay + 1, colr); run(ax - 2, ax + 2, ay + 2, colr); } else { run(ax - 2, ax + 2, ay, colr); run(ax - 1, ax + 1, ay + 1, colr); px(ax, ay + 2, colr); }
+      }
     });
-    if (t > 58 && (t > 70 || t % 6 < 3)) { var e = s.lowExon; col(X0 + e[0] - 1, 1, 5, RED); col(X0 + e[1] + 1, 1, 5, RED); run(X0 + e[0] - 1, X0 + e[1] + 1, 0, RED); }
+    var vx0 = X0 + s.rw + 8, vw = X1 - 2 - vx0, vcx = vx0 + Math.floor(vw / 2), vh = AH - 6, c;
+    run(vx0, X1 - 2, base + 1, SH[1]); col(vx0, 2, base, SH[1]);
+    for (r = 3; r < base; r += 2) { px(vcx - Math.round(vw * 0.21), r, SH[0]); px(vcx + Math.round(vw * 0.21), r, SH[0]); }
+    for (c = vx0 + 2; c < X1 - 2; c += 2) px(c, base - Math.round(vh * 0.38), SH[0]);
+    s.vol.forEach(function (p, i) {
+      if (i > (t - 26) * 4) return;
+      var x = vcx + Math.round(p[0] * vw * 0.48), y = base - Math.round(p[1] * vh), colr = p[2] > 0 ? RED : p[2] < 0 ? blue : SH[2];
+      px(x, y, colr); if (p[2]) { px(x + 1, y, colr); px(x, y + 1, colr); px(x + 1, y + 1, colr); }
+    });
+  }
+
+  /* a protein structure: aligned sequences on the left, and the chain folding into helices and strands, coloured by confidence */
+  function alphafold(t) {
+    var s = st, conf = ['#2456c9', '#5bc4e8', '#f2d13a', '#f08a3c'], cols6 = BASE.concat(['#8f7fc0', '#e87a90']);
+    var mw = Math.min(72, Math.floor(DW * 0.24)), r, c, i;
+    for (r = 0; r < 9; r++) {
+      var y = 4 + r * 4; if (y > AH - 3 || t < r * 2) continue;
+      for (c = 0; c < mw && c < (t - r * 2) * 6; c++) {
+        var cons = hash(c * 3.1) < 0.45, gap = !cons && hash(c * 7.7 + r * 13.3) < 0.12; if (gap) continue;
+        var colr = cols6[Math.floor(hash(cons ? c * 5.3 : c * 5.3 + r * 9.1) * 6)]; px(X0 + 2 + c, y, colr); px(X0 + 2 + c, y + 1, colr);
+      }
+    }
+    var ax = X0 + mw + 6, am = Math.floor(AH / 2); if (t > 14) { run(ax, ax + 6, am, SH[2]); px(ax + 5, am - 1, SH[2]); px(ax + 5, am + 1, SH[2]); px(ax + 4, am - 2, SH[2]); px(ax + 4, am + 2, SH[2]); }
+    var x0 = ax + 12, wA = X1 - 2 - x0, cx = x0 + Math.floor(wA / 2), cy = Math.floor(AH / 2) - 1, k = Math.max(1, Math.min(2.6, wA / 64)), N = s.res.length;
+    var ang = t > 58 ? 0.7 * Math.sin((t - 58) / 7) : 0, ca = Math.cos(ang), sa = Math.sin(ang), prev = null;
+    for (i = 0; i < N; i++) {
+      var R = s.res[i], p = ease((t - 16 - i * 0.32) / 20);
+      var lx = (i - N / 2) * Math.min(k, wA / N), tx = (R[0] * ca + R[2] * sa) * k, ty = (R[1] - 1.5) * 1.25;
+      var x = Math.round(cx + lerp(lx, tx, p)), y2 = Math.round(cy + lerp(0, ty, p)), colr2 = p > 0.5 ? conf[R[3]] : SH[2];
+      if (t < 12 + i * 0.1) continue;
+      px(x, y2, colr2); px(x + 1, y2, colr2); px(x, y2 + 1, colr2); px(x + 1, y2 + 1, colr2);
+      if (prev) { var mx2 = Math.round((x + prev[0]) / 2), my2 = Math.round((y2 + prev[1]) / 2); px(mx2, my2, colr2); px(mx2 + 1, my2 + 1, colr2); }
+      prev = [x, y2];
+    }
   }
 
   /* methylation: the same sites in three plants, filled where methylated; one region differs */
@@ -2651,30 +2752,31 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     ctx.globalAlpha = Math.min(1, (t + 1) / 5, (len - t) / 6); fn(t); ctx.globalAlpha = 1;
   }
   function draw(T) {
+    var L = st.tl;
     ctx.clearRect(0, 0, cv.width, cv.height);
-    var all = T >= B_OUT ? Math.max(0, 1 - (T - B_OUT) / T_OUT) : Math.min(1, (T + 1) / 6);
-    /* while the data is on screen the plot steps back, and it returns in colour for the ending */
-    var dim = T < B_ASM ? 1 : T >= B_EUREKA ? Math.min(1, 0.14 + (T - B_EUREKA) / 12) : Math.max(0.14, 1 - (T - B_ASM) / 12);
+    var all = T >= L.OUT ? Math.max(0, 1 - (T - L.OUT) / T_OUT) : Math.min(1, (T + 1) / 6);
+    /* while the data is on screen the plot steps back, and it returns in colour for the breeding */
+    var dim = T < L.ASM ? 1 : T >= L.BREED ? Math.min(1, 0.14 + (T - L.BREED) / 12) : Math.max(0.14, 1 - (T - L.ASM) / 12);
     ctx.globalAlpha = all; field(T, dim); ctx.globalAlpha = 1;
-    part(T, B_ASM, T_ASM, assembly); part(T, B_PAN, T_PAN, pangenome); part(T, B_RNA, T_RNA, rnaseq);
-    part(T, B_EPI, T_EPI, epigenome); part(T, B_POP, T_POP, population); part(T, B_GWAS, T_GWAS + 8, gwas);
+    part(T, L.ASM, T_ASM, assembly); part(T, L.PAN, T_PAN, pangenome); part(T, L.RNA, T_RNA, rnaseq); part(T, L.EPI, T_EPI, epigenome);
+    part(T, L.POP, T_POP, population); part(T, L.AF, T_AF, alphafold); part(T, L.GWAS, T_GWAS + 6, gwas);
   }
 
   var T = 0;
   function restart() { st = build(); T = window.__heroT || 0; }
   fit(); restart();
-  if (still) { draw(B_EUREKA + 34); return; }
+  if (still) { draw(st.tl.BREED + 100); return; }
   var resizeTimer = null;
   window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (fit()) restart(); draw(T); }, 200); });
   var last = 0;
   function loop(now) {
     requestAnimationFrame(loop);
-    if (now - last < 65) return; last = now;
+    if (now - last < 60) return; last = now;
     var home = document.querySelector('.page[data-page="home"]');
     if (document.hidden || !home || !home.classList.contains('on')) return;
     var bw = box.clientWidth; if (!bw) return;
-    if (Math.abs(bw - COLS * (bw < 520 ? 2 : 3)) > 8 && fit()) restart();
-    draw(T); T++; if (T >= T_ALL) restart();
+    if (Math.abs(bw - COLS * 2) > 8 && fit()) restart();
+    draw(T); T++; if (T >= st.tl.ALL) restart();
   }
   requestAnimationFrame(loop);
 })();
