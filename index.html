@@ -644,6 +644,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
           <span class="grow"></span>
           <span id="s-copied" class="muted" role="status"></span>
           <button type="button" class="b admin-only" id="s-xlsx" hidden title="관리자 전용. 구매 요청과 구매 완료 시트가 든 엑셀 파일을 내려받습니다.">Save as Excel (.xlsx)</button>
+          <button type="button" class="b admin-only" id="s-zip" hidden title="관리자 전용. 엑셀 파일과 지금 보고 있는 탭의 옵션 캡쳐 그림을 zip 하나로 내려받습니다.">Excel + captures (.zip)</button>
           <button type="button" class="b ghost sm" id="s-copy">Copy table for Excel</button>
         </div>
         <div class="tbl-wrap">
@@ -1364,23 +1365,54 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     return new Promise(function (resolve, reject) { var t = document.createElement('script'); t.src = src; t.onload = resolve; t.onerror = function () { reject(new Error('엑셀 모듈을 불러오지 못했습니다.')); }; document.head.appendChild(t); });
   }
   /* the workbook is a purchase request for the vendor: what to buy, how many, where. No order or delivery marks. */
-  function supplySheet(XLSX, list) {
+  function supplySheet(XLSX, list, files) {
+    /* files, when given, maps a request id to the name of its capture file in the same download */
     var head = ['카테고리', '항목', '기타(규격 등)', '단가', '개수', '금액', '링크', '구매처', '주문자', '신청일'];
-    var rows = list.map(function (r) { return [r.cat, r.item, r.spec, r.price, r.qty, r.price * r.qty, r.link, r.vendor, nameOf(r.by), r.date]; });
+    if (files) head.push('캡쳐 파일');
+    var rows = list.map(function (r) { var line = [r.cat, r.item, r.spec, r.price, r.qty, r.price * r.qty, r.link, r.vendor, nameOf(r.by), r.date]; if (files) line.push(files[r.id] || ''); return line; });
     var total = list.reduce(function (a, r) { return a + r.price * r.qty; }, 0);
-    rows.push(['', '', '', '', '합계', total, '', '', '', '']);
+    var last = ['', '', '', '', '합계', total, '', '', '', '']; if (files) last.push(''); rows.push(last);
     var ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
     list.forEach(function (r, i) { var c = ws[XLSX.utils.encode_cell({ r: i + 1, c: 6 })]; if (c) c.l = { Target: r.link }; });
     for (var i = 1; i <= rows.length; i++) [3, 5].forEach(function (c) { var x = ws[XLSX.utils.encode_cell({ r: i, c: c })]; if (x && typeof x.v === 'number') x.z = '#,##0'; });
-    ws['!cols'] = [16, 44, 18, 12, 6, 12, 40, 12, 12, 12].map(function (w) { return { wch: w }; });
+    ws['!cols'] = [16, 44, 18, 12, 6, 12, 40, 12, 12, 12].concat(files ? [18] : []).map(function (w) { return { wch: w }; });
     return ws;
   }
-  function buildWorkbook(XLSX, list) {
+  function buildWorkbook(XLSX, list, files, filesFor) {
     var wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, supplySheet(XLSX, list.filter(function (r) { return !r.ordered && !r.rejected; })), '구매 요청');
-    XLSX.utils.book_append_sheet(wb, supplySheet(XLSX, list.filter(function (r) { return r.ordered; })), '구매 완료');
+    XLSX.utils.book_append_sheet(wb, supplySheet(XLSX, list.filter(function (r) { return !r.ordered && !r.rejected; }), filesFor === 'now' ? files : null), '구매 요청');
+    XLSX.utils.book_append_sheet(wb, supplySheet(XLSX, list.filter(function (r) { return r.ordered; }), filesFor === 'old' ? files : null), '구매 완료');
     return wb;
   }
+  /* administrators: the workbook plus the option captures of the tab on screen, in one zip */
+  $('s-zip').addEventListener('click', async function () {
+    var out = $('s-copied'), b = $('s-zip'); b.disabled = true; out.textContent = '파일을 만드는 중입니다.';
+    try {
+      if (!window.XLSX) await loadScript('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+      if (!window.JSZip) await loadScript('https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js');
+      var view = sView, want = S.supplies.filter(function (r) { return r.hasShot && (view === 'now' ? (!r.ordered && !r.rejected) : r.ordered); })
+        .sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : x.id - y.id; });
+      var zip = new window.JSZip(), files = {}, n = 0, missing = 0;
+      for (var i = 0; i < want.length; i += 4) {
+        out.textContent = '캡쳐를 불러오는 중입니다. ' + Math.min(i + 4, want.length) + ' / ' + want.length;
+        var part = want.slice(i, i + 4), q = await sb.from('supplies').select('id,shot').in('id', part.map(function (r) { return r.id; }));
+        if (q.error) throw new Error('캡쳐를 불러오지 못했습니다. ' + q.error.message);
+        part.forEach(function (r) {
+          var row = (q.data || []).filter(function (x) { return x.id === r.id; })[0], m = row && /^data:image\/(png|jpeg|webp);base64,(.+)$/.exec(row.shot || '');
+          if (!m) { missing++; return; }
+          n++; var name = 'capture_' + (n < 10 ? '0' : '') + n + '.' + (m[1] === 'jpeg' ? 'jpg' : m[1]);
+          files[r.id] = name; zip.file(name, m[2], { base64: true });
+        });
+      }
+      var day = todayStr();
+      zip.file('supply-requests-' + day + '.xlsx', window.XLSX.write(buildWorkbook(window.XLSX, S.supplies.slice(), files, view), { type: 'array', bookType: 'xlsx' }));
+      var blob = await zip.generateAsync({ type: 'blob' }), url = URL.createObjectURL(blob), link = document.createElement('a');
+      link.href = url; link.download = 'supply-requests-' + day + (view === 'old' ? '-previous' : '') + '.zip'; document.body.appendChild(link); link.click(); link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      out.textContent = '엑셀과 캡쳐 ' + n + '장을 내려받았습니다.' + (missing ? ' 캡쳐 ' + missing + '장은 읽지 못했습니다.' : '');
+    } catch (e) { out.textContent = e.message || '파일을 만들지 못했습니다.'; }
+    b.disabled = false;
+  });
   $('s-xlsx').addEventListener('click', async function () {
     var out = $('s-copied'), b = $('s-xlsx'); b.disabled = true; out.textContent = '파일을 만드는 중입니다.';
     try {
