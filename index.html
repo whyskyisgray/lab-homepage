@@ -101,9 +101,9 @@ nav.main .dd-menu a[aria-current="page"] { font-weight: 600; }
 .banner { background: linear-gradient(120deg, #e8e8ed 0%, #f5f5f7 55%, #dcdce1 100%); border-bottom: 1px solid var(--gray-2); }
 .banner .wrap { padding-top: 84px; padding-bottom: 40px; }
 .banner.sub .wrap { padding-top: 56px; padding-bottom: 32px; }
-.banner.hero .wrap { padding-top: 44px; padding-bottom: 36px; }
-.banner.hero .small { margin-bottom: 22px; }
-#hero-box { width: 100%; min-height: 192px; overflow: hidden; }
+.banner.hero .wrap { padding-top: 36px; padding-bottom: 28px; }
+.banner.hero .small { margin-bottom: 14px; }
+#hero-box { width: 100%; min-height: 138px; overflow: hidden; }
 #hero-art { display: block; pointer-events: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .banner .small { font-size: 14px; color: var(--gray-text); margin: 0 0 6px; }
@@ -466,7 +466,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       <div class="wrap">
         <h1 class="sr-only">Plant Bioinformatics Lab.</h1>
         <p class="small" id="ct-home_tagline">Department of Applied Plant Sciences, Kangwon National University</p>
-        <div id="hero-box"><canvas id="hero-art" width="1140" height="304" role="img" aria-label="Pixel animation of genome assembly, read mapping, a pangenome graph and a GWAS plot"></canvas></div>
+        <div id="hero-box"><canvas id="hero-art" width="1140" height="184" role="img" aria-label="Pixel animation: a field researcher finds a strange wild plant, samples it, and studies its genome until the plant blooms"></canvas></div>
       </div>
     </div>
     <section class="sec">
@@ -2324,215 +2324,275 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 })();
 </script>
 <script>
-/* Home banner: fine pixel-art scenes of what the lab does. Genome assembly, read mapping, a pangenome graph, a GWAS plot. */
+/* Home banner: a pixel-art story. A field researcher finds a strange wild plant, samples it,
+   and studies it: assembly, mapping of other wild plants, a pangenome graph, a GWAS peak, and the plant blooms. */
 (function () {
   var cv = document.getElementById('hero-art'); if (!cv || !cv.getContext) return;
   var ctx = null; try { ctx = cv.getContext('2d'); } catch (e) {} if (!ctx) return;
-  var SH = ['#d2d2d7', '#aeaeb2', '#8e8e93', '#636366'], INK = '#1d1d1f', RED = '#d92d20', FAINT = '#c7c7cc';
   var box = cv.parentNode && cv.parentNode.id === 'hero-box' ? cv.parentNode : cv;
+  var SH = ['#d2d2d7', '#aeaeb2', '#8e8e93', '#636366'], INK = '#1d1d1f', RED = '#d92d20', WHITE = '#ffffff';
+  var PAL = { k: INK, d: SH[3], m: SH[2], l: SH[1], f: SH[0], w: WHITE, r: RED };
   var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var COLS = 0, ROWS = 0, cell = 4, dot = 3, TOP = 14;
+  var COLS = 0, ROWS = 46, cell = 4, dot = 3, G = 42, X0 = 58, X1 = 0, DW = 0, S = 2;
   var seed = 11; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
   function ri(a, b) { return a + Math.floor(rnd() * (b - a + 1)); }
   function ease(p) { p = p < 0 ? 0 : p > 1 ? 1 : p; return p * p * (3 - 2 * p); }
+  function lerp(a, b, p) { return a + (b - a) * p; }
 
   function fit() {
     var w = box.clientWidth || 960, dpr = Math.min(window.devicePixelRatio || 1, 3), css = w < 600 ? 3 : 4;
-    var cols = Math.max(70, Math.floor(w / css)), rows = w < 600 ? 64 : 76;
+    var cols = Math.max(96, Math.floor(w / css));
     cell = Math.max(2, Math.round(css * dpr)); dot = cell - Math.max(1, Math.round(dpr * 0.75));
-    var changed = cols !== COLS || rows !== ROWS; COLS = cols; ROWS = rows;
+    var changed = cols !== COLS; COLS = cols; G = ROWS - 4; S = COLS < 170 ? 1 : 2; X0 = S === 2 ? 84 : 50; X1 = COLS - 3; DW = X1 - X0 + 1;
     cv.width = COLS * cell; cv.height = ROWS * cell; cv.style.width = (COLS * css) + 'px'; cv.style.height = (ROWS * css) + 'px';
     return changed;
   }
   function px(c, r, color) { if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return; ctx.fillStyle = color; ctx.fillRect(c * cell, r * cell, dot, dot); }
   function run(c0, c1, r, color) { for (var c = c0; c <= c1; c++) px(c, r, color); }
-
-  /* 5 x 7 pixel letters for the scene caption (only the letters the captions use) */
-  var FONT = {
-    A: '01110100011000111111100011000110001', B: '11110100011000111110100011000111110', C: '01110100011000010000100001000101110',
-    D: '11110100011000110001100011000111110', E: '11111100001000011110100001000011111', G: '01110100011000010111100011000101110',
-    H: '10001100011000111111100011000110001', I: '11111001000010000100001000010011111', L: '10000100001000010000100001000011111',
-    M: '10001110111010110101100011000110001', N: '10001110011010110011100011000110001', O: '01110100011000110001100011000101110',
-    P: '11110100011000111110100001000010000', R: '11110100011000111110101001001010001', S: '01111100001000001110000010000111110',
-    T: '11111001000010000100001000010000100', W: '10001100011000110101101011101110001', Y: '10001100010101000100001000010000100'
-  };
-  function text(str, c, r, color) {
-    for (var i = 0; i < str.length; i++) {
-      var g = FONT[str.charAt(i)];
-      if (g) for (var k = 0; k < 35; k++) if (g.charAt(k) === '1') px(c + i * 6 + (k % 5), r + Math.floor(k / 5), color);
-    }
+  function blk(x, y, color, k) { k = k || S; for (var a = 0; a < k; a++) for (var b = 0; b < k; b++) px(x + a, y + b, color); }
+  function sprite(rows, x, y, k) {       /* k = how many dots one sprite pixel covers */
+    k = k || S;
+    for (var r = 0; r < rows.length; r++) for (var c = 0; c < rows[r].length; c++) { var ch = rows[r].charAt(c); if (ch !== '.') blk(x + c * k, y + r * k, PAL[ch], k); }
   }
 
-  var scenes = [];
+  /* the researcher: bucket hat, backpack, 12 x 18 */
+  var BODY = ['....kkkkk...', '...kwwwwwk..', '..kwwwwwwkkk', '..kkkkkkkkkk', '...klllllk..', '...klllklk..', '...klllllk..', '....kkkkk...',
+    '..kkdddddk..', '.kmkdddddkk.', '.kmkddddddlk', '.kmkdddddkk.', '.kkkdddddk..', '...kkkkkkk..'];
+  var LEGS_A = ['...kmk.kmk..', '..kmk...kmk.', '.kmk....kmk.', '.kkk....kkkk'];
+  var LEGS_B = ['....kmkmk...', '....kmkmk...', '....kmkmk...', '....kkkkkk..'];
+  var LEGS_SIT = ['...kmmmmmmkk', '...kkkkkkkkk'];
+  var LAPTOP = ['kkkkkkk..', 'klllllk..', 'klllllk..', 'klllllk..', 'kkkkkkk..', 'kkkkkkkkk'];
+  var PLANT = ['.....d.....', '....ddd....', '.....k.....', '..k..k..k..', '.kdk.k.kdk.', 'kdddkkkdddk', '.kddkkkddk.', '..kkkkkkk..', '.....k.....', '....kk.....', '.....kk....', '.....k.....'];
+  var BLOOM = ['.r.r.r.', '..rrr..', '.rrwrr.', '..rrr..', '.r.r.r.'];
+  var SPROUT = ['k.k', '.k.', '.k.'];
 
-  /* 1. assembly: scattered reads find their overlaps, then collapse into one contig */
-  scenes.push({ name: 'GENOME ASSEMBLY', init: function () {
-    var mid = Math.floor((TOP + ROWS) / 2), reads = [], pass, pos, i = 0, lanes = Math.floor((ROWS - TOP - 4) / 3), passes = Math.max(2, Math.floor(lanes / 4));
+  var st = null;      /* everything random about one telling of the story */
+  var T_WALK = 30, T_NOTICE = 12, T_SAMPLE = 26, T_ASM = 130, T_MAP = 112, T_GRAPH = 110, T_GWAS = 80, T_EUREKA = 52, T_OUT = 8;
+  var B_NOTICE = T_WALK, B_SAMPLE = B_NOTICE + T_NOTICE, B_ASM = B_SAMPLE + T_SAMPLE, B_MAP = B_ASM + T_ASM, B_GRAPH = B_MAP + T_MAP,
+    B_GWAS = B_GRAPH + T_GRAPH, B_EUREKA = B_GWAS + T_GWAS, B_OUT = B_EUREKA + T_EUREKA, T_ALL = B_OUT + T_OUT;
+
+  function build() {
+    var i, s = S === 2 ? { cx: 6, px: 56, lx: 34 } : { cx: 10, px: 37, lx: 25 };
+    s.hills = [[ri(18, 22), ri(4, 6), ri(30, 46), rnd() * 6], [ri(24, 28), ri(3, 5), ri(18, 28), rnd() * 6]];
+    s.clouds = []; for (i = ri(20, 60); i < COLS - 12; i += ri(46, 90)) s.clouds.push([i, ri(3, 9), ri(8, 14)]);
+    s.tufts = []; for (i = 2; i < COLS - 2; i += ri(4, 9)) s.tufts.push([i, ri(1, 3) + (rnd() < 0.25 ? S : 0), ri(0, 2)]);
+    s.soil = []; for (i = 0; i < COLS; i += ri(2, 6)) s.soil.push([i, G + ri(1, 3)]);
+    s.sprouts = []; for (i = X0 + ri(4, 10); i < X1 - 4; i += ri(12, 22)) s.sprouts.push(i);
+    s.genome = []; for (i = 0; i < DW; i++) s.genome.push(ri(0, 3));
+
+    /* assembly: reads tile the genome in a few layers */
+    var mid = Math.floor((2 + G - 3) / 2), reads = [], pass, pos, n = 0, lanesFit = Math.floor((G - 10) / 3), passes = Math.max(2, Math.min(3, Math.floor(lanesFit / 4)));
     for (pass = 0; pass < passes; pass++) {
-      pos = 3 - pass * 7;
-      while (pos < COLS - 4) {
-        var len = ri(18, 44), lane = (i % 4) + pass * 4;
-        reads.push({ len: len, tx: pos, ty: mid - Math.floor(passes * 6) + lane * 3, sx: ri(-20, COLS), sy: ri(TOP, ROWS - 3), delay: ri(0, 24), shade: ri(0, 3), drift: rnd() < 0.5 ? 1 : -1 });
-        pos += len - ri(6, 12); i++;
+      pos = -pass * 7;
+      while (pos < DW) {
+        var len = ri(16, 40), lane = (n % 4) + pass * 4, a = Math.max(0, pos), b = Math.min(DW - 1, pos + len - 1);
+        if (b - a > 5) reads.push({ a: a, len: b - a + 1, ty: mid - passes * 6 + lane * 3, rx: X0 + ri(-6, DW - 10), ry: ri(3, G - 6), d0: ri(0, 12), d1: ri(0, 20) });
+        pos += len - ri(6, 12); n++;
       }
     }
-    this.reads = reads; this.mid = mid;
-  }, frame: function (t) {
-    var mid = this.mid;
-    this.reads.forEach(function (rd) {
-      var p = ease((t - 12 - rd.delay) / 30), q = ease((t - 86) / 24);
-      var x = Math.round(rd.sx + rd.drift * Math.floor(Math.min(t, 12 + rd.delay) / 3) * (1 - p) + (rd.tx - rd.sx) * p);
-      var y = Math.round(rd.sy + (rd.ty - rd.sy) * p); y = Math.round(y + (mid - 1 - y) * q);
-      var a = q >= 1 ? Math.max(x, 3) : x, b = q >= 1 ? Math.min(x + rd.len - 1, COLS - 4) : x + rd.len - 1, color = q > 0.7 ? INK : SH[rd.shade];
-      run(a, b, y, color); run(a, b, y + 1, color);
-    });
-    if (t > 112) {
-      run(3, COLS - 4, mid - 2, INK); run(3, COLS - 4, mid + 1, INK);
-      for (var c = 3; c <= COLS - 4; c += 10) { px(c, mid + 4, SH[2]); px(c, mid + 5, SH[2]); if ((c - 3) % 50 === 0) { px(c, mid + 6, SH[2]); px(c, mid + 7, SH[2]); } }
-    }
-    return t > 156;
-  } });
+    s.asm = reads; s.mid = mid;
 
-  /* 2. mapping: reads pile up on a reference, a variant shows in every read that carries it */
-  scenes.push({ name: 'READ MAPPING', init: function () {
-    var ref = [], i; for (i = 0; i < COLS; i++) ref.push(ri(0, 3));
-    this.ref = ref; this.reads = []; this.lanes = []; this.full = 0; this.callAt = -1;
-    this.snps = [Math.floor(COLS * 0.3) + ri(-6, 6), Math.floor(COLS * 0.68) + ri(-6, 6)];
-    this.hom = [true, false];
-  }, spawn: function () {
-    var len = ri(14, 38), start = ri(-6, COLS - len + 6), rows = ROWS - TOP - 4, r, row = -1;
-    for (r = 0; r < rows; r++) { var L = this.lanes[r]; if (!L || L.every(function (s) { return start > s[1] + 1 || start + len < s[0] - 1; })) { row = r; break; } }
-    if (row < 0) return false;
-    (this.lanes[row] = this.lanes[row] || []).push([start, start + len]);
-    this.reads.push({ start: start, len: len, row: row, x: COLS + ri(2, 30), alt: rnd() < 0.5 });
-    return true;
-  }, frame: function (t) {
-    var me = this, ref = this.ref, k, moving = false, want = Math.floor(COLS * (ROWS - TOP - 4) / 34);
-    if (this.callAt < 0) {
-      for (k = 0; k < 7; k++) if (this.reads.length < want && !this.spawn()) this.full++;
-      if (this.full > 40) want = this.reads.length;
+    /* mapping: reads from other wild plants, stacked under the reference */
+    var lanes = [], maps = [], rowsFree = G - 4 - 7 + 1, tries = 0, want = Math.floor(DW * rowsFree / 30);
+    s.snps = [Math.floor(DW * 0.28) + ri(-5, 5), Math.floor(DW * 0.66) + ri(-5, 5)];
+    while (maps.length < want && tries < want * 6) {
+      tries++;
+      var ml = ri(12, 34), ms = ri(-4, DW - ml + 4), row = -1, r;
+      for (r = 0; r < rowsFree; r++) { var L = lanes[r]; if (!L || L.every(function (seg) { return ms > seg[1] + 1 || ms + ml < seg[0] - 1; })) { row = r; break; } }
+      if (row < 0) continue;
+      (lanes[row] = lanes[row] || []).push([ms, ms + ml]);
+      maps.push({ start: ms, len: ml, row: row, alt: rnd() < 0.5 });
     }
-    for (k = 0; k < COLS; k++) px(k, TOP, SH[ref[k]]);
-    run(0, COLS - 1, TOP + 1, INK);
-    this.reads.forEach(function (rd) {
-      if (rd.x > rd.start) { rd.x = Math.max(rd.start, rd.x - 7); moving = true; }
-      var placed = rd.x === rd.start;
-      for (var j = 0; j < rd.len; j++) {
-        var col = rd.start + j, si = me.snps.indexOf(col), isAlt = si >= 0 && (me.hom[si] || rd.alt);
-        var base = ref[col < 0 ? 0 : col >= COLS ? COLS - 1 : col];
-        px(rd.x + j, TOP + 3 + rd.row, placed && isAlt && me.callAt >= 0 ? RED : SH[isAlt ? (base + 2) % 4 : base]);
-      }
-    });
-    if (this.callAt < 0 && (this.reads.length >= want || t > 260) && !moving) this.callAt = t;
-    if (this.callAt >= 0 && ((t - this.callAt) > 20 || (t - this.callAt) % 6 < 3)) this.snps.forEach(function (c) { px(c, TOP - 2, RED); px(c, TOP - 3, RED); px(c - 1, TOP - 3, RED); px(c + 1, TOP - 3, RED); });
-    return this.callAt >= 0 && t - this.callAt > 56;
-  } });
+    maps.sort(function (p, q) { return p.row - q.row || p.start - q.start; });
+    maps.forEach(function (m, k) { m.delay = k * (54 / maps.length) + ri(0, 4); });
+    s.maps = maps;
 
-  /* 3. pangenome graph: haplotypes are threaded one after another, and bubbles open where they differ */
-  scenes.push({ name: 'PANGENOME GRAPH', init: function () {
-    var mid = Math.floor((TOP + ROWS) / 2) + 1, bubbles = [], x = ri(8, 14), sign = 1, maxH = Math.floor((ROWS - TOP) / 2) - 3;
-    while (x < COLS - 16) {
-      var w = ri(6, 30), h = Math.min(maxH, w < 10 ? ri(2, 4) : ri(4, maxH));
-      if (x + w > COLS - 6) break;
-      bubbles.push({ x0: x, x1: x + w, h: h * sign, used: false, nested: w > 20 && rnd() < 0.6 });
-      sign = -sign; x += w + ri(6, 16);
+    /* pangenome graph */
+    var gm = Math.floor((2 + G - 2) / 2), bubbles = [], x = ri(6, 12), sign = -1, maxH = gm - 4;
+    while (x < DW - 14) {
+      var w = ri(6, 28), h = Math.min(maxH, w < 10 ? ri(2, 4) : ri(5, maxH));
+      if (x + w > DW - 5) break;
+      bubbles.push({ x0: x, x1: x + w, h: h * sign, nested: w > 18 && rnd() < 0.6 }); sign = -sign; x += w + ri(6, 15);
     }
-    var big = bubbles.reduce(function (a, b) { return !a || (b.x1 - b.x0) * Math.abs(b.h) > (a.x1 - a.x0) * Math.abs(a.h) ? b : a; }, null);
-    var paths = [], H = 7, hi, bi;
+    var big = bubbles.reduce(function (p, q) { return !p || (q.x1 - q.x0) * Math.abs(q.h) > (p.x1 - p.x0) * Math.abs(p.h) ? q : p; }, null);
+    var paths = [], H = 6, hi, bi;
     for (hi = 0; hi < H; hi++) {
-      var pts = [], cur = 2;
+      var pts = [], cur = 1, c, rr;
       for (bi = 0; bi <= bubbles.length; bi++) {
-        var b = bubbles[bi], end = b ? b.x0 : COLS - 3, c, r;
-        for (c = cur; c < end; c++) pts.push([c, mid, 0]);
-        if (!b) break;
-        var alt = hi === 0 ? false : (hi === 1 + (bi % (H - 1)) || rnd() < 0.3), deep = alt && b.nested && rnd() < 0.5, hh = deep ? b.h + (b.h > 0 ? 3 : -3) : b.h, tag = b === big && alt ? 1 : 0;
+        var bb = bubbles[bi], end = bb ? bb.x0 : DW - 2;
+        for (c = cur; c < end; c++) pts.push([c, gm, 0]);
+        if (!bb) break;
+        var alt = hi === 0 ? false : (hi === 1 + (bi % (H - 1)) || rnd() < 0.3), hh = alt && bb.nested && rnd() < 0.5 ? bb.h + (bb.h > 0 ? 3 : -3) : bb.h, tag = bb === big && alt ? 1 : 0;
         if (alt) {
-          b.used = true; var s = hh > 0 ? 1 : -1;
-          for (r = mid; r !== mid + hh; r += s) pts.push([b.x0, r, tag]);
-          for (c = b.x0; c <= b.x1; c++) pts.push([c, mid + hh, tag]);
-          for (r = mid + hh; r !== mid; r -= s) pts.push([b.x1, r, tag]);
-          pts.push([b.x1, mid, 0]);
-        } else for (c = b.x0; c <= b.x1; c++) pts.push([c, mid, 0]);
-        cur = b.x1 + 1;
+          var sg = hh > 0 ? 1 : -1;
+          for (rr = gm; rr !== gm + hh; rr += sg) pts.push([bb.x0, rr, tag]);
+          for (c = bb.x0; c <= bb.x1; c++) pts.push([c, gm + hh, tag]);
+          for (rr = gm + hh; rr !== gm; rr -= sg) pts.push([bb.x1, rr, tag]);
+          pts.push([bb.x1, gm, 0]);
+        } else for (c = bb.x0; c <= bb.x1; c++) pts.push([c, gm, 0]);
+        cur = bb.x1 + 1;
       }
       paths.push(pts);
     }
-    this.paths = paths; this.bubbles = bubbles; this.mid = mid; this.gap = Math.max(10, Math.floor(COLS / 22)); this.speed = Math.max(6, Math.floor(COLS / 24));
-    this.total = (H - 1) * this.gap + Math.ceil(paths[0].length * 1.4 / this.speed);
-  }, frame: function (t) {
-    var me = this, mid = this.mid, fin = t > this.total;
-    this.paths.forEach(function (pts, hi) {
-      var n = Math.min(pts.length, (t - hi * me.gap) * me.speed), i, p;
-      for (i = 0; i < n; i++) { p = pts[i]; px(p[0], p[1], p[2] && fin && (t - me.total > 18 || (t - me.total) % 6 < 3) ? RED : p[1] === mid ? INK : SH[Math.min(3, 1 + (hi % 3))]); if (p[1] === mid) px(p[0], mid + 1, INK); }
-      if (n > 0 && n < pts.length) { p = pts[n - 1]; px(p[0], p[1] - 1, RED); px(p[0], p[1], RED); px(p[0] + 1, p[1], RED); px(p[0], p[1] + 1, RED); }
-    });
-    this.bubbles.forEach(function (b) {
-      [b.x0, b.x1].forEach(function (c) { if (t * me.speed > c) for (var dy = -1; dy <= 2; dy++) for (var dx = -1; dx <= 1; dx++) px(c + dx, mid + dy, INK); });
-    });
-    return t > this.total + 50;
-  } });
+    s.paths = paths; s.bubbles = bubbles; s.gm = gm; s.gspeed = Math.max(4, Math.ceil(paths[0].length / 34)); s.ggap = 7;
 
-  /* 4. GWAS: association scores along the chromosomes, with one peak above the threshold */
-  scenes.push({ name: 'GWAS', init: function () {
-    var base = ROWS - 4, H = base - TOP - 2, left = 4, right = COLS - 3, nChr = 12, pts = [], c, k;
-    var peak = left + Math.floor((right - left) * 0.57), second = left + Math.floor((right - left) * 0.21);
-    for (c = left; c <= right; c++) {
-      var chr = Math.min(nChr - 1, Math.floor((c - left) / ((right - left + 1) / nChr)));
-      if ((c - left) % Math.ceil((right - left + 1) / nChr) === 0 && c !== left) continue;      /* a gap between chromosomes */
-      for (k = 0; k < 7; k++) {
-        var h = Math.floor(-Math.log(1 - rnd() * 0.999) * H * 0.075);
-        var d = Math.abs(c - peak), d2 = Math.abs(c - second);
-        if (d < 7 && rnd() < 0.75) h = Math.max(h, Math.floor(H * (0.95 - d * 0.1) * (0.55 + rnd() * 0.45)));
-        if (d2 < 4 && rnd() < 0.6) h = Math.max(h, Math.floor(H * (0.5 - d2 * 0.07) * (0.6 + rnd() * 0.4)));
-        pts.push([c, Math.min(H, h), chr % 2]);
+    /* GWAS */
+    var base = G - 3, GH = base - 4, gw = [], nChr = 10, peak = Math.floor(DW * 0.6), second = Math.floor(DW * 0.22), k, chrW = Math.ceil(DW / nChr);
+    for (c = 2; c < DW; c++) {
+      if (c % chrW === 0) continue;
+      for (k = 0; k < 6; k++) {
+        var gh = Math.floor(-Math.log(1 - rnd() * 0.999) * GH * 0.08), d = Math.abs(c - peak), d2 = Math.abs(c - second);
+        if (d < 6 && rnd() < 0.75) gh = Math.max(gh, Math.floor(GH * (0.98 - d * 0.11) * (0.55 + rnd() * 0.45)));
+        if (d2 < 4 && rnd() < 0.6) gh = Math.max(gh, Math.floor(GH * (0.5 - d2 * 0.07) * (0.6 + rnd() * 0.4)));
+        gw.push([c, Math.min(GH, gh), Math.floor(c / chrW) % 2]);
       }
     }
-    this.pts = pts; this.base = base; this.thr = Math.floor(H * 0.6); this.left = left; this.right = right; this.speed = Math.max(4, Math.floor(COLS / 40)); this.peak = peak; this.H = H;
-  }, frame: function (t) {
-    var base = this.base, thr = this.thr, shown = this.left + t * this.speed, sweep = Math.ceil((this.right - this.left) / this.speed), c, r, i;
-    for (r = TOP; r <= base; r++) px(this.left - 2, r, SH[1]);
-    run(this.left - 2, this.right, base + 1, SH[1]);
-    for (c = this.left; c <= this.right; c += 3) px(c, base - thr, FAINT);
-    for (i = 0; i < this.pts.length; i++) {
-      var p = this.pts[i]; if (p[0] > shown) break;
-      var grow = Math.min(1, (shown - p[0]) / (this.speed * 3)), h = Math.round(p[1] * grow);
-      px(p[0], base - h, h > thr ? RED : p[2] ? SH[3] : SH[1]);
-    }
-    if (t > sweep + 6 && ((t - sweep) > 26 || (t - sweep) % 6 < 3)) { for (i = -2; i <= 2; i++) px(this.peak + i, base - this.H - 3 + Math.abs(i), RED); }
-    return t > sweep + 60;
-  } });
+    s.gw = gw; s.gbase = base; s.gthr = Math.floor(GH * 0.6); s.gH = GH; s.gpeak = peak; s.gwSpeed = Math.max(3, Math.ceil(DW / 44));
+    s.sparks = []; for (i = 0; i < 9; i++) s.sparks.push([ri(-9, 8), ri(-10, 6), ri(0, 20)]);
+    return s;
+  }
 
-  var cur = 0, tick = 0, fade = 0, state = 'in';
-  function start(i) { cur = i % scenes.length; tick = 0; fade = 0; state = 'in'; scenes[cur].init(); }
-  function draw() {
+  function field(T) {
+    var s = st, i, c;
+    /* far hills and clouds, which clear away once the data arrives */
+    var far = T < B_ASM ? 1 : Math.max(0, 1 - (T - B_ASM) / 14), keep = ctx.globalAlpha;
+    if (far > 0) {
+      ctx.globalAlpha = keep * far;
+      s.hills.forEach(function (h, k) { for (c = 0; c < COLS; c++) { var y = Math.round(h[0] + h[1] * Math.sin(c / h[2] + h[3])); px(c, y, SH[0]); if (k === 1 && c % 3 === 0) px(c, y + 2, SH[0]); } });
+      s.clouds.forEach(function (cl) { var x = cl[0] - Math.floor(T / 14); run(x + 2, x + cl[2] - 3, cl[1], WHITE); run(x, x + cl[2], cl[1] + 1, WHITE); run(x + 1, x + cl[2] - 1, cl[1] + 2, WHITE); });
+      ctx.globalAlpha = keep;
+    }
+    run(0, COLS - 1, G, SH[2]);
+    s.soil.forEach(function (p) { px(p[0], p[1], SH[0]); });
+    s.tufts.forEach(function (t) { for (var k = 0; k < t[1]; k++) px(t[0], G - 1 - k, SH[1]); px(t[0] + 1, G - 1, SH[1]); if (t[2]) px(t[0] - 1, G - 1 - (t[2] - 1), SH[0]); });
+    if (T >= B_MAP - 6) s.sprouts.forEach(function (x, k) { if (T >= B_MAP - 6 + k) sprite(SPROUT, x - 1, G - 3, 1); });
+
+    /* the plant sways until it is noticed, and blooms at the end */
+    var sway = T < B_SAMPLE && Math.floor(T / 5) % 4 === 1 ? S : 0, py = G - PLANT.length * S, bloom = T >= B_EUREKA + 8;
+    sprite(PLANT.slice(0, 3), s.px + sway, py); sprite(PLANT.slice(3), s.px, py + 3 * S);
+    if (!bloom && Math.floor(T / 4) % 3 === 0) blk(s.px + 5 * S + sway, py, RED);
+    if (bloom) {
+      sprite(BLOOM, s.px + 2 * S, py - 3 * S);
+      s.sparks.forEach(function (p) { var q = T - B_EUREKA - 8 - p[2]; if (q > 0 && q % 12 < 6) { var sx = s.px + (5 + p[0]) * S, sy = Math.max(1, py + p[1] * S); px(sx, sy, RED); if (q % 12 < 3) { px(sx - 1, sy, RED); px(sx + 1, sy, RED); px(sx, sy - 1, RED); px(sx, sy + 1, RED); } } });
+    }
+
+    /* the researcher */
+    var cx = T < T_WALK ? Math.round(lerp(-14 * S, s.cx, T / T_WALK)) : s.cx, cy = G - 18 * S;
+    var sitting = T >= B_SAMPLE + 12 && T < B_EUREKA, jump = T >= B_EUREKA && (T - B_EUREKA) < 36 && Math.floor((T - B_EUREKA) / 4) % 3 === 1 ? 2 * S : 0;
+    if (sitting) { sprite(BODY, cx, cy + 2 * S); sprite(LEGS_SIT, cx, cy + 16 * S); }
+    else { sprite(BODY, cx, cy - jump); sprite(T < T_WALK && Math.floor(T / 3) % 2 === 0 ? LEGS_A : LEGS_B, cx, cy + 14 * S - jump); }
+    var mark = (T >= B_NOTICE && T < B_SAMPLE && (T - B_NOTICE) % 6 < 4) || (T >= B_EUREKA && T < B_EUREKA + 10);
+    if (mark) { var mx = cx + 13 * S, my = cy - jump; for (i = 0; i < 4; i++) blk(mx, my + i * S, RED); blk(mx, my + 5 * S, RED); }
+
+    /* the laptop, once the sample is taken */
+    if (T >= B_SAMPLE + 12) {
+      var ly = G - LAPTOP.length * S; sprite(LAPTOP, s.lx, ly);
+      if (T < B_EUREKA) { var b = Math.floor(T / 2) % 5; blk(s.lx + (1 + b) * S, ly + (1 + Math.floor(T / 3) % 3) * S, INK); }
+      else { blk(s.lx + 2 * S, ly + 3 * S, RED); blk(s.lx + 3 * S, ly + 2 * S, RED); blk(s.lx + 4 * S, ly + S, RED); }
+    }
+    /* a leaf goes from the plant to the hand, then into the laptop */
+    if (T >= B_SAMPLE && T < B_SAMPLE + 24) {
+      var u = T - B_SAMPLE, hx = cx + 11 * S, hy = cy + 12 * S, fx, fy, p;
+      if (u < 10) { p = u / 10; fx = lerp(s.px + S, hx, p); fy = lerp(py + 5 * S, hy, p) - Math.sin(p * Math.PI) * 6; }
+      else if (u < 14) { fx = hx; fy = hy; }
+      else { p = (u - 14) / 10; fx = lerp(hx, s.lx + 3 * S, p); fy = lerp(hy, G - 4 * S, p) - Math.sin(p * Math.PI) * 4; }
+      fx = Math.round(fx); fy = Math.round(fy); blk(fx, fy, SH[3]); blk(fx + S, fy, SH[3]); blk(fx, fy + S, INK); blk(fx + S, fy - S, SH[3]);
+    }
+  }
+
+  function assembly(t) {
+    var s = st, mid = s.mid, srcX = s.lx + 3 * S, srcY = G - 4 * S, rise = ease((t - 116) / 12);
+    if (t >= 108) {                                             /* one contig, coloured base by base, lifted up to become the reference */
+      var y = Math.round(lerp(mid - 1, 2, rise));
+      for (var c = 0; c < DW; c++) { px(X0 + c, y, SH[s.genome[c]]); px(X0 + c, y + 1, SH[s.genome[c]]); }
+      if (rise >= 1) run(X0, X1, 5, INK);
+      return;
+    }
+    s.asm.forEach(function (rd) {
+      var p0 = ease((t - rd.d0) / 18); if (p0 <= 0) return;
+      var p = ease((t - 30 - rd.d1) / 28), q = ease((t - 86) / 22);
+      var x = lerp(lerp(srcX, rd.rx, p0), X0 + rd.a, p), y = lerp(lerp(srcY, rd.ry, p0), rd.ty, p); y = lerp(y, mid - 1, q);
+      x = Math.round(x); y = Math.round(y);
+      var n = p0 < 1 ? Math.max(1, Math.floor(rd.len * p0)) : rd.len;
+      for (var k = 0; k < n; k++) { var col = SH[s.genome[rd.a + k]]; px(x + k, y, col); px(x + k, y + 1, col); }
+    });
+  }
+
+  function mapping(t) {
+    var s = st, c, called = t >= 74, blink = called && (t > 92 || (t - 74) % 6 < 3);
+    for (c = 0; c < DW; c++) { px(X0 + c, 2, SH[s.genome[c]]); px(X0 + c, 3, SH[s.genome[c]]); }
+    run(X0, X1, 5, INK);
+    s.maps.forEach(function (m) {
+      if (t < m.delay) return;
+      var target = 7 + m.row, y = Math.max(target, Math.round(G + 1 - (t - m.delay) * 3)); if (y >= G) return;   /* reads rise out of the ground */
+      for (var j = 0; j < m.len; j++) {
+        var col = m.start + j; if (col < 0 || col >= DW) continue;
+        var si = s.snps.indexOf(col), isAlt = si >= 0 && (si === 0 || m.alt), base = s.genome[col];
+        px(X0 + col, y, isAlt && called && y === target ? RED : SH[isAlt ? (base + 2) % 4 : base]);
+      }
+    });
+    if (blink) s.snps.forEach(function (c2) { px(X0 + c2, 0, RED); px(X0 + c2 - 1, 0, RED); px(X0 + c2 + 1, 0, RED); px(X0 + c2, 1, RED); });
+  }
+
+  function graph(t) {
+    var s = st, gm = s.gm, total = (s.paths.length - 1) * s.ggap + Math.ceil(s.paths[0].length * 1.5 / s.gspeed), fin = t > total;
+    s.paths.forEach(function (pts, hi) {
+      var n = Math.min(pts.length, (t - hi * s.ggap) * s.gspeed), i, p;
+      for (i = 0; i < n; i++) {
+        p = pts[i]; var color = p[2] && fin && (t - total > 18 || (t - total) % 6 < 3) ? RED : p[1] === gm ? INK : SH[Math.min(3, 1 + (hi % 3))];
+        px(X0 + p[0], p[1], color); if (p[1] === gm) px(X0 + p[0], gm + 1, INK);
+      }
+      if (n > 0 && n < pts.length) { p = pts[n - 1]; px(X0 + p[0], p[1] - 1, RED); px(X0 + p[0], p[1], RED); px(X0 + p[0] + 1, p[1], RED); px(X0 + p[0], p[1] + 1, RED); }
+    });
+    s.bubbles.forEach(function (b) { [b.x0, b.x1].forEach(function (c) { if (t * s.gspeed > c) for (var dy = -1; dy <= 2; dy++) for (var dx = -1; dx <= 1; dx++) px(X0 + c + dx, gm + dy, INK); }); });
+  }
+
+  function gwas(t) {
+    var s = st, base = s.gbase, shown = t * s.gwSpeed, sweep = Math.ceil(DW / s.gwSpeed), r, c, i;
+    for (r = 3; r <= base; r++) px(X0, r, SH[1]);
+    run(X0, X1, base + 1, SH[1]);
+    for (c = 2; c < DW; c += 3) px(X0 + c, base - s.gthr, SH[0]);
+    for (i = 0; i < s.gw.length; i++) {
+      var p = s.gw[i]; if (p[0] > shown) break;
+      var h = Math.round(p[1] * Math.min(1, (shown - p[0]) / (s.gwSpeed * 3)));
+      px(X0 + p[0], base - h, h > s.gthr ? RED : p[2] ? SH[3] : SH[1]);
+    }
+    if (t > sweep + 4 && ((t - sweep) > 22 || (t - sweep) % 6 < 3)) for (i = -2; i <= 2; i++) px(X0 + s.gpeak + i, base - s.gH - 3 + Math.abs(i), RED);
+  }
+
+  /* fade the data in and out around each analysis, so one hands over to the next */
+  function part(T, begin, len, fn, keepIn, keepOut) {
+    var t = T - begin; if (t < 0 || t >= len) return;
+    ctx.globalAlpha = Math.min(keepIn ? 1 : Math.min(1, (t + 1) / 5), keepOut ? 1 : Math.min(1, (len - t) / 6));
+    fn(t); ctx.globalAlpha = 1;
+  }
+  function draw(T) {
     ctx.clearRect(0, 0, cv.width, cv.height);
-    ctx.globalAlpha = state === 'in' ? Math.min(1, fade / 6) : state === 'out' ? Math.max(0, 1 - fade / 8) : 1;
-    text(scenes[cur].name, 0, 1, INK);
-    run(0, scenes[cur].name.length * 6 - 2, 10, SH[2]);
-    var done = scenes[cur].frame(tick);
-    ctx.globalAlpha = 1;
-    return done;
+    var all = T >= B_OUT ? Math.max(0, 1 - (T - B_OUT) / T_OUT) : Math.min(1, (T + 1) / 6);
+    ctx.globalAlpha = all; field(T); ctx.globalAlpha = 1;
+    if (T < B_OUT) {
+      part(T, B_ASM, T_ASM, assembly, true, true);
+      part(T, B_MAP, T_MAP, mapping, true, false);
+      part(T, B_GRAPH, T_GRAPH, graph, false, false);
+      part(T, B_GWAS, T_GWAS + T_EUREKA, gwas, false, true);
+    } else { ctx.globalAlpha = all; gwas(T - B_GWAS); ctx.globalAlpha = 1; }
   }
-  function step() {
-    tick++; fade++;
-    var done = draw();
-    if (state === 'in' && fade >= 6) state = 'run';
-    if (state === 'run' && done) { state = 'out'; fade = 0; }
-    if (state === 'out' && fade > 9) start(cur + 1);
-  }
-  fit(); start(window.__heroScene || 0);
-  if (still) { start(2); for (var i = 0; i < 400 && !scenes[2].frame(i); i++) tick = i; state = 'run'; draw(); return; }
+
+  var T = 0;
+  function restart() { st = build(); T = window.__heroT || 0; }
+  fit(); restart();
+  if (still) { draw(B_EUREKA + 30); return; }
   var resizeTimer = null;
-  window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (fit()) start(cur); else draw(); }, 200); });
+  window.addEventListener('resize', function () { clearTimeout(resizeTimer); resizeTimer = setTimeout(function () { if (fit()) restart(); draw(T); }, 200); });
   var last = 0;
-  function loop(t) {
+  function loop(now) {
     requestAnimationFrame(loop);
-    if (t - last < 80) return; last = t;
+    if (now - last < 80) return; last = now;
     var home = document.querySelector('.page[data-page="home"]');
     if (document.hidden || !home || !home.classList.contains('on')) return;
     var bw = box.clientWidth; if (!bw) return;
-    if (Math.abs(bw - COLS * (bw < 600 ? 3 : 4)) > 8 && fit()) start(cur);
-    step();
+    if (Math.abs(bw - COLS * (bw < 600 ? 3 : 4)) > 8 && fit()) restart();
+    draw(T); T++; if (T >= T_ALL) restart();
   }
   requestAnimationFrame(loop);
 })();
