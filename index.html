@@ -460,13 +460,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     <div class="banner">
       <div class="wrap">
         <p class="small" id="ct-home_tagline">Department of Applied Plant Sciences, Kangwon National University</p>
-        <h1>Plant Bioinformatics Lab.</h1>
+        <h1 id="ct-home_title">Crop genomics for a changing climate.</h1>
       </div>
     </div>
     <section class="sec">
       <div class="wrap">
         <span class="label">About</span>
-        <h2 id="ct-home_heading">Welcome to the Plant Bioinformatics Lab.</h2>
+        <h2 id="ct-home_heading">What we do</h2>
         <p style="color:#424245" id="ct-home_intro">We study plant genomics.<br>By reading and comparing crop genomes, we find the genes behind important traits and apply that knowledge to crop improvement.<br>Our goal is to help develop crops that stay productive under a changing climate.</p>
         <a class="btn" href="#research">Research areas <span aria-hidden="true">→</span></a>
       </div>
@@ -1462,7 +1462,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   /* site text: defaults live here, the administrator's edits live in the database */
   var CONTENT = [
     { key: 'home_tagline', type: 'text', label: 'Home 배너의 작은 글씨' },
-    { key: 'home_heading', type: 'text', label: 'Home 환영 제목' },
+    { key: 'home_title', type: 'text', label: 'Home 배너의 큰 제목', hint: '연구실 이름은 맨 위 왼쪽에 이미 있으므로 여기에는 연구 방향을 한 줄로 씁니다.' },
+    { key: 'home_heading', type: 'text', label: 'Home About 제목' },
     { key: 'home_intro', type: 'lines', label: 'Home 소개 문단', hint: '한 줄에 한 문장씩 씁니다. 줄을 바꾼 곳에서 화면에서도 줄이 바뀝니다.' },
     { key: 'research_intro', type: 'lines', label: 'Research 소개 문단', hint: '한 줄에 한 문장씩 씁니다.' },
     { key: 'research_areas', type: 'cards', label: 'Research 연구 분야', hint: '한 줄에 분야 하나씩 "제목 | 설명" 형식으로 씁니다. 줄을 추가하면 칸이 늘어납니다.' },
@@ -1476,7 +1477,8 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   ];
   var DEFAULTS = {
     home_tagline: 'Department of Applied Plant Sciences, Kangwon National University',
-    home_heading: 'Welcome to the Plant Bioinformatics Lab.',
+    home_title: 'Crop genomics for a changing climate.',
+    home_heading: 'What we do',
     home_intro: 'We study plant genomics.\nBy reading and comparing crop genomes, we find the genes behind important traits and apply that knowledge to crop improvement.\nOur goal is to help develop crops that stay productive under a changing climate.',
     research_intro: 'Our research connects plant genomics with crop improvement.\nWe aim to provide the genetic knowledge needed to breed crops that can respond to climate change.',
     research_areas: 'Plant genomics | We assemble and compare crop genomes to understand how they are organized and how they differ among varieties.\nCrop improvement | We identify the genes and genetic variation behind agronomic traits and turn them into information that breeders can use.\nResponse to climate change | We look for the genetic variation that lets crops adapt to new environments, to support breeding for a changing climate.\nBioinformatics | We develop and share analysis methods and pipelines for large-scale genome data.',
