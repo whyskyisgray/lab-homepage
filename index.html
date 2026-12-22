@@ -101,6 +101,10 @@ nav.main .dd-menu a[aria-current="page"] { font-weight: 600; }
 .banner { background: linear-gradient(120deg, #e8e8ed 0%, #f5f5f7 55%, #dcdce1 100%); border-bottom: 1px solid var(--gray-2); }
 .banner .wrap { padding-top: 84px; padding-bottom: 40px; }
 .banner.sub .wrap { padding-top: 56px; padding-bottom: 32px; }
+.banner.hero .wrap { position: relative; }
+#hero-art { position: absolute; right: 24px; bottom: 34px; width: min(44%, 540px); height: auto; image-rendering: pixelated; image-rendering: crisp-edges; pointer-events: none; }
+.banner.hero .small, .banner.hero h1 { position: relative; max-width: 52%; }
+@media (max-width: 860px) { #hero-art { position: static; display: block; width: 100%; max-width: 540px; margin: 0 0 28px; } .banner.hero .small, .banner.hero h1 { max-width: none; } }
 .banner .small { font-size: 14px; color: var(--gray-text); margin: 0 0 6px; }
 .banner h1 { font-size: clamp(32px, 5vw, 52px); font-weight: 600; letter-spacing: -0.02em; line-height: 1.15; margin: 0; text-wrap: balance; }
 .banner.sub h1 { font-size: clamp(28px, 4vw, 40px); }
@@ -457,8 +461,9 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 
   <!-- HOME -->
   <div class="page" data-page="home">
-    <div class="banner">
+    <div class="banner hero">
       <div class="wrap">
+        <canvas id="hero-art" width="432" height="126" aria-hidden="true"></canvas>
         <p class="small" id="ct-home_tagline">Department of Applied Plant Sciences, Kangwon National University</p>
         <h1 id="ct-home_title">Crop genomics for a changing climate.</h1>
       </div>
@@ -2317,6 +2322,73 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     } catch (e) { toast('데이터베이스에 연결하지 못했습니다. ' + (e && e.message ? e.message : '')); }
     renderAll();
   })();
+})();
+</script>
+<script>
+/* Home banner: pixel-art animation of sequencing reads aligning to a reference, then a variant being called. */
+(function () {
+  var cv = document.getElementById('hero-art'); if (!cv || !cv.getContext) return;
+  var ctx = null; try { ctx = cv.getContext('2d'); } catch (e) {} if (!ctx) return;
+  var COLS = 72, ROWS = 21, CELL = 6, DOT = 5;
+  var SHADE = ['#d2d2d7', '#aeaeb2', '#8e8e93', '#636366'], INK = '#1d1d1f', ALT = '#d92d20';
+  var still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var seed = 7; function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+  var ref, snp, altBase, reads, rowsEnd, phase, clock, alpha;
+  function reset() {
+    ref = []; for (var i = 0; i < COLS; i++) ref.push(Math.floor(rnd() * 4));
+    snp = 14 + Math.floor(rnd() * (COLS - 28)); altBase = (ref[snp] + 1 + Math.floor(rnd() * 3)) % 4;
+    reads = []; rowsEnd = []; phase = 'map'; clock = 0; alpha = 1;
+  }
+  function spawn() {
+    var len = 9 + Math.floor(rnd() * 12), start = Math.floor(rnd() * (COLS - len + 6)) - 3, row = -1;
+    for (var r = 0; r < ROWS - 3; r++) { if (rowsEnd[r] === undefined || rowsEnd[r].every(function (seg) { return start > seg[1] + 1 || start + len < seg[0] - 1; })) { row = r; break; } }
+    if (row < 0) return false;
+    (rowsEnd[row] = rowsEnd[row] || []).push([start, start + len]);
+    var carriesAlt = rnd() < 0.5;
+    reads.push({ start: start, len: len, row: row, x: COLS + 2 + Math.floor(rnd() * 8), alt: carriesAlt });
+    return true;
+  }
+  function dot(c, r, color) { if (c < 0 || c >= COLS) return; ctx.fillStyle = color; ctx.fillRect(c * CELL, r * CELL, DOT, DOT); }
+  function draw() {
+    ctx.clearRect(0, 0, cv.width, cv.height); ctx.globalAlpha = alpha;
+    for (var c = 0; c < COLS; c++) dot(c, 1, SHADE[ref[c]]);                       /* the reference */
+    ctx.fillStyle = INK; ctx.fillRect(0, 2 * CELL + 2, COLS * CELL - 1, 1);
+    reads.forEach(function (rd) {
+      for (var k = 0; k < rd.len; k++) {
+        var col = rd.start + k, at = rd.x + k, placed = rd.x === rd.start;
+        var isSnp = col === snp, base = isSnp && rd.alt ? altBase : ref[Math.max(0, Math.min(COLS - 1, col))];
+        dot(at, rd.row + 3, placed && isSnp && rd.alt && phase !== 'map' ? ALT : SHADE[base]);
+      }
+    });
+    if (phase === 'call' || phase === 'hold') {
+      var on = phase === 'hold' || clock % 6 < 3;
+      if (on) { dot(snp, 0, ALT); ctx.fillStyle = ALT; ctx.fillRect(snp * CELL - 1, CELL - 1, DOT + 2, 1); ctx.fillRect(snp * CELL - 1, (ROWS) * CELL - 1, DOT + 2, 1); }
+    }
+    ctx.globalAlpha = 1;
+  }
+  function step() {
+    clock++;
+    if (phase === 'map') {
+      if (clock % 3 === 0 && reads.length < 60) { if (!spawn() && !spawn()) reads.length = Math.max(reads.length, 60); }
+      var moving = false;
+      reads.forEach(function (rd) { if (rd.x > rd.start) { rd.x = Math.max(rd.start, rd.x - 3); moving = true; } });
+      if (reads.length >= 60 && !moving) { phase = 'call'; clock = 0; }
+      if (clock > 400) { phase = 'call'; clock = 0; reads.forEach(function (rd) { rd.x = rd.start; }); }
+    } else if (phase === 'call') { if (clock > 24) { phase = 'hold'; clock = 0; }
+    } else if (phase === 'hold') { if (clock > 34) { phase = 'fade'; clock = 0; }
+    } else { alpha = Math.max(0, 1 - clock / 10); if (clock > 14) reset(); }
+  }
+  reset();
+  if (still) { for (var i = 0; i < 500 && phase !== 'hold'; i++) step(); draw(); return; }
+  var last = 0;
+  function loop(t) {
+    requestAnimationFrame(loop);
+    if (t - last < 85) return; last = t;
+    var home = document.querySelector('.page[data-page="home"]');
+    if (document.hidden || !home || !home.classList.contains('on')) return;
+    step(); draw();
+  }
+  requestAnimationFrame(loop);
 })();
 </script>
 </body>
