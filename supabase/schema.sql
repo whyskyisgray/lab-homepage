@@ -838,3 +838,10 @@ end;
 $$;
 revoke all on function public.supply_mark_ordered(text, bigint[]) from public;
 grant execute on function public.supply_mark_ordered(text, bigint[]) to anon, authenticated;
+
+
+-- 28. Videos in posts. One short, re-encoded video per news post or notice, kept in the news bucket under v/.
+alter table public.news add column if not exists video_path text not null default '';
+alter table public.notices add column if not exists video_path text not null default '';
+grant select (video_path) on public.news to anon, authenticated;
+update storage.buckets set file_size_limit = 20971520 where id = 'news';
