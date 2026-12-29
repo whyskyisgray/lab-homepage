@@ -848,3 +848,26 @@ update storage.buckets set file_size_limit = 20971520 where id = 'news';
 
 -- 29. Last day (Korea time) of a notice's pin. After that day the site stops pinning it and showing it in the Home popup.
 alter table public.notices add column if not exists pinned_until date;
+
+-- 30. For administrators only: who liked each post or comment, and how much storage is used.
+create or replace function public.like_people()
+returns table (kind text, target_id bigint, name text) language sql stable security definer set search_path = public as $$
+  select l.kind, l.target_id, coalesce(nullif(p.name_ko, ''), p.name)
+  from public.likes l join public.profiles p on p.id = l.user_id
+  where public.is_admin() order by l.created_at;
+$$;
+revoke execute on function public.like_people() from public, anon;
+grant execute on function public.like_people() to authenticated;
+
+create or replace function public.storage_usage()
+returns jsonb language sql stable security definer set search_path = public as $$
+  select case when public.is_admin() then jsonb_build_object(
+    'database', pg_database_size(current_database()),
+    'files', (select coalesce(sum((o.metadata->>'size')::bigint), 0) from storage.objects o)
+  ) end;
+$$;
+revoke execute on function public.storage_usage() from public, anon;
+grant execute on function public.storage_usage() to authenticated;
+
+-- 31. Second lock on the private tables: only the database owner, which row level security does not limit, uses them.
+alter table private.app_secrets enable row level security;

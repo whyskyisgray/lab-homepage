@@ -393,6 +393,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .likebtn:hover { background: var(--gray-1); }
 .likebtn.on { border-color: #b3261e; color: #b3261e; }
 .likeline { margin: 14px 0 0; }
+.likers { font-size: 13px; font-weight: 400; color: var(--gray-text); }
+.stbar { height: 10px; background: var(--gray-2); margin: 6px 0; }
+.stbar i { display: block; height: 100%; min-width: 2px; background: var(--ink); }
+.stbar.full i { background: #b3261e; }
+.strow { margin: 0 0 20px; font-size: 14px; }
+.strow b { font-weight: 600; }
 .likeline .like { margin-left: 0; }
 .likeline .lv { font-size: 24px; }
 .c-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
@@ -792,6 +798,13 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
               <p class="ok" id="nt-ok" role="status" hidden></p>
               <div class="row"><button type="submit" class="b" id="nt-save">Add notice</button><button type="button" class="b ghost" id="nt-cancel" hidden>Cancel</button></div>
             </form>
+          </div>
+        </div>
+        <div class="block" id="storage-block">
+          <span class="label">Storage</span>
+          <div style="max-width:900px">
+            <div id="storage-bars"><p class="muted">불러오는 중입니다.</p></div>
+            <p class="muted" style="font-size:13px;margin:14px 0 0">남은 공간은 Supabase 무료 플랜 한도(데이터베이스 500 MB, 파일 1 GB)를 기준으로 계산합니다. 유료 플랜이면 실제 한도는 더 큽니다.</p>
           </div>
         </div>
         <div class="block">
@@ -1482,7 +1495,21 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
 
   /* admin: accounts */
   var aEditing = null;
-  function renderAdmin() { /* accounts are managed in renderMemberAdmin together with member profiles */ }
+  /* accounts are managed in renderMemberAdmin together with member profiles; here: how much storage is left */
+  var storageAt = 0;
+  function sizeText(b) { return b >= 1073741824 ? (b / 1073741824).toFixed(2) + ' GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.round(b / 1024) + ' KB'; }
+  async function renderAdmin() {
+    if (!isAdmin() || location.hash !== '#admin' || Date.now() - storageAt < 5000) return;
+    storageAt = Date.now();
+    var r = await sb.rpc('storage_usage'), host = $('storage-bars'); host.textContent = '';
+    if (r.error || !r.data) { host.appendChild(el('p', 'muted', '저장공간을 불러오지 못했습니다.')); return; }
+    [['데이터베이스 (글, 회원 정보, 공지와 물품 이미지)', Number(r.data.database), 500 * 1048576], ['파일 (News 사진과 글에 올린 동영상)', Number(r.data.files), 1073741824]].forEach(function (x) {
+      var pct = Math.min(100, x[1] / x[2] * 100), row = el('div', 'strow'), bar = el('div', 'stbar' + (pct >= 80 ? ' full' : '')), fill = el('i');
+      row.appendChild(el('b', '', x[0])); fill.style.width = pct + '%'; bar.appendChild(fill); row.appendChild(bar);
+      row.appendChild(el('span', '', sizeText(Math.max(0, x[2] - x[1])) + ' 남음')); row.appendChild(el('span', 'muted', ' · ' + sizeText(x[2]) + ' 중 ' + sizeText(x[1]) + ' 사용 (' + pct.toFixed(1) + '%)'));
+      host.appendChild(row);
+    });
+  }
 
 
   /* site text: defaults live here, the administrator's edits live in the database */
@@ -1926,7 +1953,7 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   /* comments, replies, likes and NEW marks on news and notices */
   var commentDrafts = {}, commentDraftImages = {}, commentImages = {}, commentConfirm = null, openNotices = {}, replyOpen = {};
   var LEVELS = ['🌰', '🌱', '🌿', '🪴', '🌳', '🍎', '⭐'];
-  var likes = { members: 0, counts: {}, mine: {} };
+  var likes = { members: 0, counts: {}, mine: {}, people: null }, likersOpen = {};
   function isNew(iso) { return Date.now() - new Date(iso).getTime() < 2 * 24 * 60 * 60 * 1000; }
   function newTag() { return el('span', 'newtag', '🐣 NEW'); }
   async function loadLikes() {
@@ -1934,7 +1961,12 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
     if (r.error || !r.data) return;
     likes.members = Number(r.data.members) || 0; likes.counts = {};
     (r.data.counts || []).forEach(function (c) { likes.counts[c.kind + '-' + c.target_id] = Number(c.n); });
-    likes.mine = {};
+    likes.mine = {}; likes.people = null;
+    /* who liked what: the database answers administrators only */
+    if (isAdmin()) {
+      var w = await sb.rpc('like_people');
+      if (!w.error && w.data) { likes.people = {}; w.data.forEach(function (x) { var k = x.kind + '-' + x.target_id; (likes.people[k] = likes.people[k] || []).push(x.name); }); }
+    }
     if (me()) {
       var m = await sb.from('likes').select('kind,target_id').eq('user_id', S.uid);
       (m.data || []).forEach(function (c) { likes.mine[c.kind + '-' + c.target_id] = true; });
@@ -1990,6 +2022,12 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
       await loadLikes(); rerender();
     });
     box.appendChild(b);
+    var who = isAdmin() && likes.people ? likes.people[key] || [] : [];
+    if (who.length) {
+      var wb = el('button', 'likebtn', who.length + '명'); wb.type = 'button'; wb.title = '좋아요를 누른 사람 보기 (관리자만)'; wb.setAttribute('aria-expanded', String(!!likersOpen[key]));
+      wb.addEventListener('click', function (ev) { ev.preventDefault(); ev.stopPropagation(); likersOpen[key] = !likersOpen[key]; rerender(); });
+      box.appendChild(wb); if (likersOpen[key]) box.appendChild(el('span', 'likers', who.join(', ')));
+    }
     return box;
   }
   async function loadComments() {
@@ -2320,9 +2358,10 @@ footer .copy { margin-top: 24px; font-size: 11px; letter-spacing: 0.04em; text-t
   }
   /* inline marks: `code` and **bold**. Built as text nodes, so nothing in a document runs as HTML */
   function protocolInline(node, text) {
-    text.split(/(`[^`]+`|\*\*[^*]+\*\*)/).forEach(function (t) {
+    text.split(/(`[^`]+`|\*\*[^*]+\*\*|\*[A-Z][^*`]*[a-z]\*)/).forEach(function (t) {
       if (/^`[^`]+`$/.test(t)) node.appendChild(el('code', '', t.slice(1, -1)));
       else if (/^\*\*[^*]+\*\*$/.test(t)) node.appendChild(el('strong', '', t.slice(2, -2)));
+      else if (/^\*[A-Z][^*`]*[a-z]\*$/.test(t)) node.appendChild(el('em', '', t.slice(1, -1)));
       else if (t) node.appendChild(document.createTextNode(t));
     });
     return node;
