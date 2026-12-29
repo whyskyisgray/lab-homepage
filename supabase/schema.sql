@@ -845,3 +845,6 @@ alter table public.news add column if not exists video_path text not null defaul
 alter table public.notices add column if not exists video_path text not null default '';
 grant select (video_path) on public.news to anon, authenticated;
 update storage.buckets set file_size_limit = 20971520 where id = 'news';
+
+-- 29. Last day (Korea time) of a notice's pin. After that day the site stops pinning it and showing it in the Home popup.
+alter table public.notices add column if not exists pinned_until date;
